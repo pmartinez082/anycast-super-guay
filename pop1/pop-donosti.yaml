@@ -1,0 +1,49 @@
+default-base: ubuntu@24.04/stable
+applications:
+  k8s:
+    charm: k8s
+    channel: 1.36/stable
+    revision: 2050
+    resources:
+      snap-installation: 2
+    num_units: 1
+    to:
+    - "0"
+    options:
+      dns-upstream-nameservers: 10.10.13.107 10.10.13.108
+      load-balancer-bgp-local-asn: 64513
+      load-balancer-bgp-mode: true
+      load-balancer-bgp-peer-address: 172.16.0.11
+      load-balancer-bgp-peer-asn: 333
+      load-balancer-bgp-peer-port: 179
+      load-balancer-cidrs: 172.16.0.65/32 172.16.0.66/31 172.16.0.68/30 172.16.0.72/29
+        172.16.0.80/28 172.16.0.96/32
+      load-balancer-enabled: true
+      load-balancer-l2-interfaces: ""
+      load-balancer-l2-mode: true
+    constraints: arch=amd64 tags=k8-controller-pop1
+  k8s-worker:
+    charm: k8s-worker
+    channel: 1.36/stable
+    revision: 2047
+    resources:
+      snap-installation: 6
+    num_units: 2
+    to:
+    - "1"
+    - "2"
+    constraints: arch=amd64 tags=workerpop1
+machines:
+  "0":
+    constraints: arch=amd64 tags=k8-controller-pop1
+  "1":
+    constraints: arch=amd64 tags=workerpop1
+  "2":
+    constraints: arch=amd64 tags=workerpop1
+relations:
+- - k8s:k8s-cluster
+  - k8s-worker:cluster
+- - k8s:containerd
+  - k8s-worker:containerd
+- - k8s:cos-worker-tokens
+  - k8s-worker:cos-tokens

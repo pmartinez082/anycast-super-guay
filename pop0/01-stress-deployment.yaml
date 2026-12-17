@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stress-ng
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stress-ng
+  template:
+    metadata:
+      labels:
+        app: stress-ng
+    spec:
+      containers:
+        - name: stress-ng
+          image: polinux/stress-ng
+          command: ["/bin/sh", "-c"]
+          args:
+            - "stress-ng --cpu 2 --vm 1 --vm-bytes 256M --vm-keep --timeout 0"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 128Mi
+            limits:
+              cpu: "2"
+              memory: 512Mi

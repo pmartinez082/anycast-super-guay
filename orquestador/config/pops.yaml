@@ -1,0 +1,11 @@
+pops:
+  bilbao:
+    kubeconfig: ~/.kube/config
+
+  donosti:
+    kubeconfig: ~/.kube/donosti-config
+policy:
+  cpu_high_threshold: 60
+  cpu_low_threshold: 30
+  monitoring_interval: 2
+  consecutive_samples: 3

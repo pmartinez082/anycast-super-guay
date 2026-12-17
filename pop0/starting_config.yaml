@@ -1,0 +1,462 @@
+application: k8s
+application-config:
+  trust:
+    default: false
+    description: Does this application have access to trusted credentials
+    source: default
+    type: bool
+    value: false
+charm: k8s
+settings:
+  bootstrap-datastore:
+    default: ""
+    description: |
+      The datastore to use in Canonical Kubernetes.
+      This can only be reset after deployment.
+
+      Allowed values are "", managed-etcd, dqlite and etcd.
+
+      * "":           The charm will automatically bootstrap with the default
+                      datastore managed by the k8s snap.
+      * managed-etcd: The charm will bootstrap with a managed-etcd datastore.
+      * etcd:         The charm will bootstrap with an external etcd datastore.
+                      The charm will block until the etcd charm is integrated.
+    source: default
+    type: string
+    value: ""
+  bootstrap-node-taints:
+    default: ""
+    description: |
+      Space-separated list of taints to apply to this node at registration time.
+
+      This config is only used at bootstrap time when Kubelet first registers the
+      node with Kubernetes. To change node taints after deploy time, use kubectl
+      instead.
+
+      For more information, see the upstream Kubernetes documentation about
+      taints:
+      https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
+    source: default
+    type: string
+    value: ""
+  bootstrap-pod-cidr:
+    default: ""
+    description: |
+      Comma-separated CIDR blocks for IP addresses that can be assigned
+      to pods within the cluster. Can contain at most 2 blocks, one for IPv4
+      and one for IPv6. If the value is "", the snap will automatically
+      assign a CIDR block for the pods.
+
+      After deployment it is not possible to change the size of
+      the IP range.
+
+      * "192.0.2.0/24"
+      * "2001:db8::/32"
+      * "192.0.2.0/24,2001:db8::/32"
+      * "2001:db8::/32,192.0.2.0/24"
+    source: default
+    type: string
+    value: ""
+  bootstrap-service-cidr:
+    default: ""
+    description: |
+      Comma-separated CIDR blocks for IP addresses that can be assigned
+      to services within the cluster. Can contain at most 2 blocks, one for IPv4
+      and one for IPv6. If the value is "", the snap will automatically
+      assign a CIDR block for the services.
+
+      After deployment it is not possible to change the size of
+      the IP range.
+
+      * "" - The charm will bootstrap with the defaults from the k8s snap
+      * "192.0.2.0/24"
+      * "2001:db8::/32"
+      * "192.0.2.0/24,2001:db8::/32"
+      * "2001:db8::/32,192.0.2.0/24"
+    source: default
+    type: string
+    value: ""
+  cluster-annotations:
+    default: ""
+    description: |
+      Space-separated list of (key/value) pairs) that can be
+      used to add arbitrary metadata configuration to the Canonical
+      Kubernetes cluster. For more information, see the upstream Canonical
+      Kubernetes documentation about annotations:
+
+      https://documentation.ubuntu.com/canonical-kubernetes/latest/src/snap/reference/annotations/
+
+      Annotations are merged with the existing cluster annotations: setting
+      a key adds or updates its value, while annotations set out-of-band
+      (e.g. via the k8s CLI) are left untouched. To remove an annotation
+      from the cluster, set its value to "-".
+
+      Example:
+        e.g.: key1=value1 key2=value2
+      Remove an annotation:
+        e.g.: key1=-
+    source: default
+    type: string
+    value: ""
+  containerd-custom-registries:
+    default: '[]'
+    description: |
+      Registry endpoints and credentials. Setting this config allows containerd
+      to pull images from registries where auth is required.
+
+      https://documentation.ubuntu.com/canonical-kubernetes/latest/charm/howto/custom-registry/
+
+      The value for this config must be a JSON array of credential objects, like this:
+        e.g.: [{"url": "https://registry.example.com", "host": "my.registry:port", "username": "user", "password": "pass"}]
+
+      Credential Object Parameters:
+      url: REQUIRED str
+        the URL to the registry, include the port if not it isn't implied from the schema.
+          e.g: "url": "https://my.registry:8443"
+          e.g: "url": "http://my.registry"
+
+      host: OPTIONAL str - defaults to auto-generated from the url
+        could be registry host address or a name
+          e.g.: myregistry.io:9000, 10.10.10.10:5432
+          e.g.: myregistry.io, myregistry
+        Note: It will be derived from `url` if not provided.
+          e.g.: "url": "http://10.10.10.10:8000" --> "host": "10.10.10.10:8000"
+
+      username: OPTIONAL str - default ''
+      password: OPTIONAL str - default ''
+      identitytoken: OPTIONAL str - default ''
+        Used by containerd for basic authentication to the registry.
+
+      ca_file: OPTIONAL str - default ''
+      cert_file: OPTIONAL str - default ''
+      key_file: OPTIONAL str - default ''
+        For ssl/tls communication these should be a base64 encoded file
+        e.g.:  "ca_file": "'"$(base64 -w 0 < my.custom.registry.pem)"'"
+
+      override_path: OPTIONAL boolean - default false
+        used to indicate the host's API root endpoint is defined in the URL
+        path rather than by the API specification.
+
+        This is useful when trying to set a nested path of a mirror registry.
+
+      skip_verify: OPTIONAL bool - default false
+        For situations where the registry has self-signed or expired certs and a quick work-around is necessary.
+        e.g.: "skip_verify": true
+
+      Example config:
+      juju config k8s containerd-custom-registries='[{
+          "url": "https://registry.example.com",
+          "host": "ghcr.io",
+          "ca_file": "'"$(base64 -w 0 < ~/my.custom.ca.pem)"'",
+          "cert_file": "'"$(base64 -w 0 < ~/my.custom.cert.pem)"'",
+          "key_file": "'"$(base64 -w 0 < ~/my.custom.key.pem)"'",
+      }]'
+    source: default
+    type: string
+    value: '[]'
+  datastore-extra-args:
+    default: ""
+    description: |
+      Space separated list of flags and key=value pairs that will be passed as arguments to
+      datastore if managed-etcd or dqlite is set as datastore.
+
+      Notes:
+        Options may only be set on charm deployment
+
+      For example a value like this:
+        --heartbeat-interval=100 listen-peer-urls=http://10.0.0.1:2380
+      will result in the datastore being run with the following options:
+        --heartbeat-interval=100 --listen-peer-urls=http://10.0.0.1:2380
+    source: default
+    type: string
+    value: ""
+  dns-cluster-domain:
+    default: cluster.local
+    description: |
+      Sets the local domain of the cluster
+    source: default
+    type: string
+    value: cluster.local
+  dns-enabled:
+    default: true
+    description: |
+      Enable/Disable the DNS feature on the cluster.
+    source: default
+    type: boolean
+    value: true
+  dns-service-ip:
+    default: ""
+    description: |
+      Sets the IP address of the dns service. If omitted defaults to the IP address
+      of the Kubernetes service created by the feature.
+
+      Can be used to point to an external dns server when feature is disabled.
+    source: default
+    type: string
+    value: ""
+  dns-upstream-nameservers:
+    default: ""
+    description: |
+      Space-separated list of upstream nameservers used to forward queries for out-of-cluster
+      endpoints.
+
+      If omitted defaults to `/etc/resolv.conf` and uses the nameservers on each node.
+    source: user
+    type: string
+    value: 10.10.13.107 10.10.13.108
+  gateway-enabled:
+    default: false
+    description: |
+      Enable/Disable the gateway feature on the cluster.
+    source: default
+    type: boolean
+    value: false
+  ingress-enable-proxy-protocol:
+    default: false
+    description: |
+      Determines if the proxy protocol should be enabled for ingresses.
+    source: default
+    type: boolean
+    value: false
+  ingress-enabled:
+    default: false
+    description: |
+      Determines if the ingress feature should be enabled.
+    source: default
+    type: boolean
+    value: false
+  kube-apiserver-extra-args:
+    default: ""
+    description: |
+      Space separated list of flags and key=value pairs that will be passed as arguments to
+      kube-apiserver.
+
+      Notes:
+        Options may only be set on charm deployment
+
+      For example a value like this:
+        runtime-config=batch/v2alpha1=true profiling=true
+      will result in kube-apiserver being run with the following options:
+        --runtime-config=batch/v2alpha1=true --profiling=true
+    source: default
+    type: string
+    value: ""
+  kube-apiserver-extra-sans:
+    default: ""
+    description: |
+      Space separated list of extra Subject Alternative Names for the kube-apiserver
+      self-signed certificates.
+
+      Examples:
+        - "kubernetes"
+        - "kubernetes.default.svc"
+        - "kubernetes.default.svc.cluster.local"
+    source: default
+    type: string
+    value: ""
+  kube-controller-manager-extra-args:
+    default: ""
+    description: |
+      Space separated list of flags and key=value pairs that will be passed as arguments to
+      kube-controller-manager.
+
+      Notes:
+        Options may only be set on charm deployment
+        cluster-name: cannot be overridden
+
+      For example a value like this:
+        runtime-config=batch/v2alpha1=true profiling=true
+      will result in kube-controller-manager being run with the following options:
+        --runtime-config=batch/v2alpha1=true --profiling=true
+    source: default
+    type: string
+    value: ""
+  kube-proxy-enabled:
+    default: auto
+    description: |
+      Determines if kube-proxy is going to be running on the nodes.
+      The admins can disable kube-proxy in case of a replacement like Cilium.
+
+      Allowed values are "auto", "false", and "true".
+
+      * auto:     The cluster automatically decides whether or not kube-proxy should be enabled.
+      * false:    Disable kube-proxy in the cluster nodes.
+      * true:     Enable kube-proxy in the cluster nodes.
+    source: default
+    type: string
+    value: auto
+  kube-proxy-extra-args:
+    default: ""
+    description: |
+      Space separated list of flags and key=value pairs that will be passed as arguments to
+      kube-proxy.
+
+      For example a value like this:
+        runtime-config=batch/v2alpha1=true profiling=true
+      will result in kube-proxy being run with the following options:
+        --runtime-config=batch/v2alpha1=true --profiling=true
+    source: default
+    type: string
+    value: ""
+  kube-scheduler-extra-args:
+    default: ""
+    description: |
+      Space separated list of flags and key=value pairs that will be passed as arguments to
+      kube-scheduler.
+
+      Notes:
+        Options may only be set on charm deployment
+
+      For example a value like this:
+        runtime-config=batch/v2alpha1=true profiling=true
+      will result in kube-scheduler being run with the following options:
+        --runtime-config=batch/v2alpha1=true --profiling=true
+    source: default
+    type: string
+    value: ""
+  kubelet-extra-args:
+    default: ""
+    description: |
+      Space separated list of flags and key=value pairs that will be passed as arguments to
+      kubelet.
+
+      For example a value like this:
+        runtime-config=batch/v2alpha1=true profiling=true
+      will result in kubelet being run with the following options:
+        --runtime-config=batch/v2alpha1=true --profiling=true
+    source: default
+    type: string
+    value: ""
+  load-balancer-bgp-local-asn:
+    default: 64512
+    description: |
+      Local ASN for the load balancer. This is only used if load-balancer-bgp-mode
+      is set to true.
+    source: default
+    type: int
+    value: 64512
+  load-balancer-bgp-mode:
+    default: false
+    description: |
+      Enable/Disable BGP mode for the load balancer. This is only used if
+      load-balancer-enabled is set to true.
+    source: default
+    type: boolean
+    value: false
+  load-balancer-bgp-peer-address:
+    default: ""
+    description: |
+      Address of the BGP peer for the load balancer. This is only used if
+      load-balancer-bgp-mode is set to true.
+    source: default
+    type: string
+    value: ""
+  load-balancer-bgp-peer-asn:
+    default: 64513
+    description: |
+      ASN of the BGP peer for the load balancer. This is required if
+      load-balancer-bgp-mode is set to true.
+    source: default
+    type: int
+    value: 64513
+  load-balancer-bgp-peer-port:
+    default: 179
+    description: |
+      Port of the BGP peer for the load balancer. This is only used if
+      load-balancer-bgp-mode is set to true.
+    source: default
+    type: int
+    value: 179
+  load-balancer-cidrs:
+    default: ""
+    description: |
+      Space-separated list of CIDRs to use for the load balancer. This is
+      only used if load-balancer-enabled is set to true.
+    source: user
+    type: string
+    value: 172.16.0.33/32 172.16.0.34/31 172.16.0.36/30 172.16.0.40/29 172.16.0.48/29
+      172.16.0.56/30 172.16.0.60/31 172.16.0.62/32
+  load-balancer-enabled:
+    default: false
+    description: |
+      Enable/Disable the load balancer feature on the cluster.
+    source: user
+    type: boolean
+    value: true
+  load-balancer-l2-interfaces:
+    default: ""
+    description: |
+      Space-separated list of interfaces to use for the load balancer. This
+      is only used if load-balancer-l2-mode is set to true. if unset, all
+      interfaces will be used.
+    source: default
+    type: string
+    value: ""
+  load-balancer-l2-mode:
+    default: false
+    description: |
+      Enable/Disable L2 mode for the load balancer. This is only used if
+      load-balancer-enabled is set to true.
+    source: user
+    type: boolean
+    value: true
+  local-storage-enabled:
+    default: true
+    description: |
+      Enable local storage provisioning. This will create a storage class
+      named "local-storage" that uses the rawfile-localpv provisioner. Local storage
+      will not survive node removal, so it may not be suitable for certain
+      setups, such as production multi-node clusters.
+    source: default
+    type: boolean
+    value: true
+  local-storage-local-path:
+    default: /var/snap/k8s/common/rawfile-storage
+    description: |
+      The path on the host where local storage will be provisioned. This
+      path must be writable by the kubelet. This is only used if
+      local-storage.enabled is set to true.
+    source: default
+    type: string
+    value: /var/snap/k8s/common/rawfile-storage
+  local-storage-reclaim-policy:
+    default: Delete
+    description: |
+      The reclaim policy for local storage. This can be either "Delete" or
+      "Retain". If set to "Delete", the storage will be deleted when the
+      PersistentVolumeClaim is deleted. If set to "Retain", the storage will
+      be retained when the PersistentVolumeClaim is deleted.
+    source: default
+    type: string
+    value: Delete
+  metrics-server-enabled:
+    default: true
+    description: |
+      Enable/Disable the metrics-server feature on the cluster.
+    source: default
+    type: boolean
+    value: true
+  network-enabled:
+    default: true
+    description: |
+      Enables or disables the network feature.
+    source: default
+    type: boolean
+    value: true
+  node-labels:
+    default: ""
+    description: |
+      Labels can be used to organize and to select subsets of nodes in the
+      cluster. Declare node labels in key=value format, separated by spaces.
+    source: default
+    type: string
+    value: ""
+  unready-pod-namespaces:
+    default: kube-system metallb-system
+    description: |
+      Space-separated list of namespaces to check for unready pods. This
+      is used to determine the status of the cluster and its components.
+      If not set, no namespaces will be checked.
+    source: default
+    type: string
+    value: kube-system metallb-system

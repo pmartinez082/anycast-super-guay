@@ -1,0 +1,13 @@
+
+k8s:
+  load-balancer-enabled: true
+
+  # Pool de VIPs, excluyendo las IP de los nodos
+  load-balancer-cidrs: >-
+    172.16.0.32/27
+  # Empezamos con Layer 2
+  load-balancer-l2-mode: true
+  load-balancer-l2-interfaces: ""
+
+  # BGP desactivado hasta conectar el Cisco
+  load-balancer-bgp-mode: false

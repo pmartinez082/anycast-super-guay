@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flask-bench
+  namespace: flask-bench
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: flask-bench
+  template:
+    metadata:
+      labels:
+        app: flask-bench
+    spec:
+      containers:
+        - name: flask-bench
+          image: flask-bench:1.0
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          env:
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: flask-bench-secret
+                  key: SECRET_KEY
+          resources:
+            requests:
+              cpu: 250m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: flask-bench

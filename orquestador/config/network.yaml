@@ -1,0 +1,22 @@
+core:
+  host: "192.168.1.111"  # IP ficticia; sustituir por la real
+  username: "admin"
+  password: "password"
+  device_type: "cisco_ios"
+
+  neighbors:
+    bilbao:
+      ip: "192.168.1.222"  # IP ficticia
+      asn: 222
+
+    donosti:
+      ip: "192.168.1.333"  # IP ficticia
+      asn: 333
+
+  prefix: "3.3.3.3/32"
+
+policy:
+  bilbao_preference: 200
+  donosti_preference: 100
+
+  dry_run: true
