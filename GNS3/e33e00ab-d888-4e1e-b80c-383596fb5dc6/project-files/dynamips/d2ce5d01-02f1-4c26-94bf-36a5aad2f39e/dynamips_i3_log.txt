@@ -1,0 +1,87 @@
+2026-12-14T16:00:58.671Z HYPERVISOR: Release 0.2.23-amd64/Linux (tag 2023010200)
+2026-12-14T16:00:58.671Z HYPERVISOR: Started on IP = 127.0.0.1, TCP port = 60255.
+2026-12-14T16:00:58.675Z HYPERVISOR: exec_cmd: hypervisor version 
+2026-12-14T16:00:58.676Z HYPERVISOR: exec_cmd: hypervisor working_dir /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips 
+2026-12-14T16:00:58.677Z GENERAL: working_dir=/home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips
+2026-12-14T16:00:58.677Z HYPERVISOR: exec_cmd: hypervisor working_dir /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/d2ce5d01-02f1-4c26-94bf-36a5aad2f39e 
+2026-12-14T16:00:58.677Z GENERAL: working_dir=/home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/d2ce5d01-02f1-4c26-94bf-36a5aad2f39e
+2026-12-14T16:00:58.678Z HYPERVISOR: exec_cmd: vm create R-AME 3 c2691 
+2026-12-14T16:00:58.678Z VM: VM R-AME created.
+2026-12-14T16:00:58.679Z HYPERVISOR: exec_cmd: vm set_con_tcp_port R-AME 5004 
+2026-12-14T16:00:58.679Z HYPERVISOR: exec_cmd: vm set_aux_tcp_port R-AME 5005 
+2026-12-14T16:00:58.680Z HYPERVISOR: exec_cmd: c2691 get_mac_addr R-AME 
+2026-12-14T16:00:58.680Z HYPERVISOR: exec_cmd: vm set_ram R-AME 192 
+2026-12-14T16:00:58.681Z HYPERVISOR: exec_cmd: vm set_nvram R-AME 256 
+2026-12-14T16:00:58.683Z HYPERVISOR: exec_cmd: vm set_ios R-AME /home/crash/GNS3/images/IOS/c2691-adventerprisek9-mz.124-15.T14.image 
+2026-12-14T16:00:58.684Z HYPERVISOR: exec_cmd: vm get_status R-AME 
+2026-12-14T16:00:58.684Z HYPERVISOR: exec_cmd: vm set_idle_pc R-AME 0x60bcf9f8 
+2026-12-14T16:00:58.685Z HYPERVISOR: exec_cmd: vm set_disk0 R-AME 0 
+2026-12-14T16:00:58.686Z HYPERVISOR: exec_cmd: c2691 set_mac_addr R-AME c003.3f1a.0000 
+2026-12-14T16:00:58.687Z HYPERVISOR: exec_cmd: vm get_status R-AME 
+2026-12-14T16:00:58.688Z HYPERVISOR: exec_cmd: vm slot_add_binding R-AME 1 0 NM-1FE-TX 
+2026-12-14T16:00:58.726Z HYPERVISOR: exec_cmd: nio create_udp udp-11425b72-1420-4074-b7d3-4afcc5d867c4 10002 127.0.0.1 10003 
+2026-12-14T16:00:58.947Z HYPERVISOR: exec_cmd: vm slot_add_nio_binding R-AME 0 0 udp-11425b72-1420-4074-b7d3-4afcc5d867c4 
+2026-12-14T16:00:58.948Z HYPERVISOR: exec_cmd: vm get_status R-AME 
+2026-12-14T16:00:59.496Z HYPERVISOR: exec_cmd: nio create_udp udp-1054090f-b862-46b4-ae87-3626891c83b0 10016 127.0.0.1 10017 
+2026-12-14T16:00:59.500Z HYPERVISOR: exec_cmd: vm slot_add_nio_binding R-AME 0 1 udp-1054090f-b862-46b4-ae87-3626891c83b0 
+2026-12-14T16:00:59.501Z HYPERVISOR: exec_cmd: vm get_status R-AME 
+2026-12-14T17:22:08.443Z HYPERVISOR: exec_cmd: nio create_udp udp-b65176bf-6522-4aa2-9b61-e9e043032b81 10020 127.0.0.1 10021 
+2026-12-14T17:22:08.444Z HYPERVISOR: exec_cmd: vm slot_add_nio_binding R-AME 1 0 udp-b65176bf-6522-4aa2-9b61-e9e043032b81 
+2026-12-14T17:22:08.444Z HYPERVISOR: exec_cmd: vm get_status R-AME 
+2026-12-14T17:22:15.555Z HYPERVISOR: exec_cmd: vm set_ghost_status R-AME 2 
+2026-12-14T17:22:15.563Z HYPERVISOR: exec_cmd: vm set_ghost_file R-AME /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/c2691-adventerprisek9-mz.124-15.T14.image-192.ghost 
+2026-12-14T17:22:15.564Z HYPERVISOR: exec_cmd: vm get_status R-AME 
+2026-12-14T17:22:15.567Z HYPERVISOR: exec_cmd: vm set_config R-AME configs/i3_startup-config.cfg 
+2026-12-14T17:22:15.567Z HYPERVISOR: exec_cmd: vm start R-AME 
+2026-12-14T17:22:29.714Z HYPERVISOR: exec_cmd: vm get_status R-AME 
+2026-12-14T17:22:29.715Z HYPERVISOR: exec_cmd: vm slot_disable_nio R-AME 1 0 
+2026-12-14T17:22:29.731Z HYPERVISOR: exec_cmd: vm slot_remove_nio_binding R-AME 1 0 
+2026-12-14T17:22:29.734Z HYPERVISOR: exec_cmd: nio delete udp-b65176bf-6522-4aa2-9b61-e9e043032b81 
+2026-12-14T17:22:35.346Z HYPERVISOR: exec_cmd: vm get_status R-AME 
+2026-12-14T17:22:35.346Z HYPERVISOR: exec_cmd: vm stop R-AME 
+2026-12-14T17:22:35.448Z VM: VM R-AME shutdown.
+2026-12-14T17:22:35.448Z HYPERVISOR: exec_cmd: vm extract_config R-AME 
+2026-12-14T17:23:12.406Z HYPERVISOR: exec_cmd: nio create_udp udp-ff011598-15f3-4e82-b40f-2215d9d9ce9a 10022 127.0.0.1 10023 
+2026-12-14T17:23:12.410Z HYPERVISOR: exec_cmd: vm slot_add_nio_binding R-AME 1 0 udp-ff011598-15f3-4e82-b40f-2215d9d9ce9a 
+2026-12-14T17:23:12.411Z HYPERVISOR: exec_cmd: vm get_status R-AME 
+2026-12-14T17:23:20.618Z HYPERVISOR: exec_cmd: vm set_ghost_status R-AME 2 
+2026-12-14T17:23:20.620Z HYPERVISOR: exec_cmd: vm set_ghost_file R-AME /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/c2691-adventerprisek9-mz.124-15.T14.image-192.ghost 
+2026-12-14T17:23:20.621Z HYPERVISOR: exec_cmd: vm get_status R-AME 
+2026-12-14T17:23:20.623Z HYPERVISOR: exec_cmd: vm set_config R-AME configs/i3_startup-config.cfg 
+2026-12-14T17:23:20.624Z HYPERVISOR: exec_cmd: vm start R-AME 
+2026-12-14T17:23:50.893Z HYPERVISOR: exec_cmd: vm extract_config R-AME 
+2026-12-14T17:23:50.896Z HYPERVISOR: exec_cmd: vm extract_config R-AME 
+2026-12-14T17:34:42.612Z HYPERVISOR: exec_cmd: nio bind_filter udp-11425b72-1420-4074-b7d3-4afcc5d867c4 2 capture 
+2026-12-14T17:34:42.612Z HYPERVISOR: exec_cmd: nio setup_filter udp-11425b72-1420-4074-b7d3-4afcc5d867c4 2 en10mb /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/captures/R-AME_FastEthernet00_to_R-APAC_FastEthernet01.pcap 
+2026-12-14T17:37:29.082Z HYPERVISOR: exec_cmd: nio unbind_filter udp-11425b72-1420-4074-b7d3-4afcc5d867c4 2 
+2026-12-14T17:55:05.912Z HYPERVISOR: exec_cmd: nio bind_filter udp-11425b72-1420-4074-b7d3-4afcc5d867c4 2 capture 
+2026-12-14T17:55:05.912Z HYPERVISOR: exec_cmd: nio setup_filter udp-11425b72-1420-4074-b7d3-4afcc5d867c4 2 en10mb /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/captures/R-AME_FastEthernet00_to_R-APAC_FastEthernet01.pcap 
+2026-12-14T17:55:49.075Z HYPERVISOR: exec_cmd: nio unbind_filter udp-11425b72-1420-4074-b7d3-4afcc5d867c4 2 
+2026-12-14T18:02:21.229Z HYPERVISOR: exec_cmd: vm extract_config R-AME 
+2026-12-14T18:02:21.231Z HYPERVISOR: exec_cmd: vm extract_config R-AME 
+2026-12-14T18:28:21.410Z HYPERVISOR: exec_cmd: vm extract_config R-AME 
+2026-12-14T18:28:21.413Z HYPERVISOR: exec_cmd: vm extract_config R-AME 
+2026-12-14T18:34:11.005Z HYPERVISOR: exec_cmd: vm get_status R-AME 
+2026-12-14T18:34:11.005Z HYPERVISOR: exec_cmd: vm stop R-AME 
+2026-12-14T18:34:11.113Z VM: VM R-AME shutdown.
+2026-12-14T18:34:11.114Z HYPERVISOR: exec_cmd: vm extract_config R-AME 
+2026-12-14T18:34:20.460Z HYPERVISOR: exec_cmd: vm set_ghost_status R-AME 2 
+2026-12-14T18:34:20.461Z HYPERVISOR: exec_cmd: vm set_ghost_file R-AME /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/c2691-adventerprisek9-mz.124-15.T14.image-192.ghost 
+2026-12-14T18:34:20.461Z HYPERVISOR: exec_cmd: vm get_status R-AME 
+2026-12-14T18:34:20.462Z HYPERVISOR: exec_cmd: vm set_config R-AME configs/i3_startup-config.cfg 
+2026-12-14T18:34:20.462Z HYPERVISOR: exec_cmd: vm start R-AME 
+2026-12-14T18:34:50.678Z HYPERVISOR: exec_cmd: vm extract_config R-AME 
+2026-12-14T18:34:50.684Z HYPERVISOR: exec_cmd: vm extract_config R-AME 
+2026-12-14T18:54:50.816Z HYPERVISOR: exec_cmd: vm extract_config R-AME 
+2026-12-14T18:54:50.822Z HYPERVISOR: exec_cmd: vm extract_config R-AME 
+2026-12-14T18:54:54.440Z HYPERVISOR: exec_cmd: vm get_status R-AME 
+2026-12-14T18:54:54.440Z HYPERVISOR: exec_cmd: vm stop R-AME 
+2026-12-14T18:54:54.564Z VM: VM R-AME shutdown.
+2026-12-14T18:54:54.564Z HYPERVISOR: exec_cmd: vm extract_config R-AME 
+2026-12-14T18:55:05.173Z HYPERVISOR: exec_cmd: vm get_status R-AME 
+2026-12-14T18:55:05.174Z HYPERVISOR: exec_cmd: vm extract_config R-AME 
+2026-12-14T18:55:05.176Z HYPERVISOR: exec_cmd: vm delete R-AME 
+2026-12-14T18:55:05.176Z VM: VM R-AME destroyed.
+2026-12-14T18:55:05.177Z HYPERVISOR: exec_cmd: hypervisor stop 
+2026-12-14T18:55:05.667Z HYPERVISOR: Stopped.
+2026-12-14T18:55:05.667Z GENERAL: reset done.

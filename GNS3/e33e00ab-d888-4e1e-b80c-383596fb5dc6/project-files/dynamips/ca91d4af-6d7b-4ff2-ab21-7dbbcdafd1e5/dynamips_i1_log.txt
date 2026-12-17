@@ -1,0 +1,84 @@
+2026-12-17T15:51:39.025Z HYPERVISOR: Release 0.2.23-amd64/Linux (tag 2023010200)
+2026-12-17T15:51:39.025Z HYPERVISOR: Started on IP = 127.0.0.1, TCP port = 54419.
+2026-12-17T15:51:39.037Z HYPERVISOR: exec_cmd: hypervisor version 
+2026-12-17T15:51:39.038Z HYPERVISOR: exec_cmd: hypervisor working_dir /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips 
+2026-12-17T15:51:39.038Z GENERAL: working_dir=/home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips
+2026-12-17T15:51:39.039Z HYPERVISOR: exec_cmd: hypervisor working_dir /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/260bab6a-f5dd-4cb5-9714-f3ad3d53a0a9 
+2026-12-17T15:51:39.039Z GENERAL: working_dir=/home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/260bab6a-f5dd-4cb5-9714-f3ad3d53a0a9
+2026-12-17T15:51:39.039Z HYPERVISOR: exec_cmd: vm create R-GASTEIZ 2 c2691 
+2026-12-17T15:51:39.039Z VM: VM R-GASTEIZ created.
+2026-12-17T15:51:39.040Z HYPERVISOR: exec_cmd: vm set_con_tcp_port R-GASTEIZ 5002 
+2026-12-17T15:51:39.041Z HYPERVISOR: exec_cmd: vm set_aux_tcp_port R-GASTEIZ 5003 
+2026-12-17T15:51:39.042Z HYPERVISOR: exec_cmd: c2691 get_mac_addr R-GASTEIZ 
+2026-12-17T15:51:39.042Z HYPERVISOR: exec_cmd: vm set_ram R-GASTEIZ 192 
+2026-12-17T15:51:39.043Z HYPERVISOR: exec_cmd: vm set_nvram R-GASTEIZ 256 
+2026-12-17T15:51:39.044Z HYPERVISOR: exec_cmd: vm set_ios R-GASTEIZ /home/crash/GNS3/images/IOS/c2691-adventerprisek9-mz.124-15.T14.image 
+2026-12-17T15:51:39.045Z HYPERVISOR: exec_cmd: vm get_status R-GASTEIZ 
+2026-12-17T15:51:39.045Z HYPERVISOR: exec_cmd: vm set_idle_pc R-GASTEIZ 0x60bcf9f8 
+2026-12-17T15:51:39.046Z HYPERVISOR: exec_cmd: vm set_disk0 R-GASTEIZ 0 
+2026-12-17T15:51:39.047Z HYPERVISOR: exec_cmd: c2691 set_mac_addr R-GASTEIZ c002.3d5e.0000 
+2026-12-17T15:51:39.048Z HYPERVISOR: exec_cmd: vm get_status R-GASTEIZ 
+2026-12-17T15:51:39.048Z HYPERVISOR: exec_cmd: vm slot_add_binding R-GASTEIZ 1 0 NM-1FE-TX 
+2026-12-17T15:51:40.568Z HYPERVISOR: exec_cmd: nio create_udp udp-6f3134b7-e96d-4ddb-9f04-84e3a3d0cb4c 10012 127.0.0.1 10013 
+2026-12-17T15:51:40.786Z HYPERVISOR: exec_cmd: vm slot_add_nio_binding R-GASTEIZ 0 0 udp-6f3134b7-e96d-4ddb-9f04-84e3a3d0cb4c 
+2026-12-17T15:51:40.787Z HYPERVISOR: exec_cmd: vm get_status R-GASTEIZ 
+2026-12-17T15:51:40.827Z HYPERVISOR: exec_cmd: nio create_udp udp-28dd5ed9-47a5-4a65-b5f1-56f89d366493 10016 127.0.0.1 10017 
+2026-12-17T15:51:40.830Z HYPERVISOR: exec_cmd: vm slot_add_nio_binding R-GASTEIZ 0 1 udp-28dd5ed9-47a5-4a65-b5f1-56f89d366493 
+2026-12-17T15:51:40.831Z HYPERVISOR: exec_cmd: vm get_status R-GASTEIZ 
+2026-12-17T15:51:51.986Z HYPERVISOR: exec_cmd: vm create Ghost 0 c2691 
+2026-12-17T15:51:51.986Z VM: VM Ghost created.
+2026-12-17T15:51:51.987Z HYPERVISOR: exec_cmd: vm set_ios Ghost /home/crash/GNS3/images/IOS/c2691-adventerprisek9-mz.124-15.T14.image 
+2026-12-17T15:51:51.990Z HYPERVISOR: exec_cmd: vm set_ghost_status Ghost 1 
+2026-12-17T15:51:51.992Z HYPERVISOR: exec_cmd: vm set_ghost_file Ghost /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/c2691-adventerprisek9-mz.124-15.T14.image-192.ghost 
+2026-12-17T15:51:51.993Z HYPERVISOR: exec_cmd: vm set_ram Ghost 192 
+2026-12-17T15:51:51.996Z HYPERVISOR: exec_cmd: vm get_status Ghost 
+2026-12-17T15:51:52.003Z HYPERVISOR: exec_cmd: vm set_config Ghost configs/i0_startup-config.cfg 
+2026-12-17T15:51:52.004Z HYPERVISOR: exec_cmd: vm start Ghost 
+2026-12-17T15:51:52.593Z HYPERVISOR: exec_cmd: vm get_status Ghost 
+2026-12-17T15:51:53.255Z HYPERVISOR: exec_cmd: vm stop Ghost 
+2026-12-17T15:51:53.468Z VM: VM Ghost shutdown.
+2026-12-17T15:51:53.469Z HYPERVISOR: exec_cmd: vm extract_config Ghost 
+2026-12-17T15:51:53.471Z HYPERVISOR: exec_cmd: vm clean_delete Ghost 
+2026-12-17T15:51:53.471Z VM: VM Ghost destroyed.
+2026-12-17T15:51:53.474Z HYPERVISOR: exec_cmd: vm set_ghost_status R-GASTEIZ 2 
+2026-12-17T15:51:53.475Z HYPERVISOR: exec_cmd: vm set_ghost_file R-GASTEIZ /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/c2691-adventerprisek9-mz.124-15.T14.image-192.ghost 
+2026-12-17T15:51:53.476Z HYPERVISOR: exec_cmd: vm get_status R-GASTEIZ 
+2026-12-17T15:51:53.479Z HYPERVISOR: exec_cmd: vm set_config R-GASTEIZ configs/i2_startup-config.cfg 
+2026-12-17T15:51:53.480Z HYPERVISOR: exec_cmd: vm start R-GASTEIZ 
+2026-12-17T15:52:23.736Z HYPERVISOR: exec_cmd: vm extract_config R-GASTEIZ 
+2026-12-17T15:52:23.737Z HYPERVISOR: exec_cmd: vm extract_config R-GASTEIZ 
+2026-12-17T16:20:37.824Z HYPERVISOR: exec_cmd: vm get_status R-GASTEIZ 
+2026-12-17T16:20:37.825Z HYPERVISOR: exec_cmd: vm stop R-GASTEIZ 
+2026-12-17T16:20:37.961Z VM: VM R-GASTEIZ shutdown.
+2026-12-17T16:20:37.963Z HYPERVISOR: exec_cmd: vm extract_config R-GASTEIZ 
+2026-12-17T16:21:29.809Z HYPERVISOR: exec_cmd: vm set_ghost_status R-GASTEIZ 2 
+2026-12-17T16:21:29.812Z HYPERVISOR: exec_cmd: vm set_ghost_file R-GASTEIZ /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/c2691-adventerprisek9-mz.124-15.T14.image-192.ghost 
+2026-12-17T16:21:29.816Z HYPERVISOR: exec_cmd: vm get_status R-GASTEIZ 
+2026-12-17T16:21:29.820Z HYPERVISOR: exec_cmd: vm set_config R-GASTEIZ configs/i2_startup-config.cfg 
+2026-12-17T16:21:29.821Z HYPERVISOR: exec_cmd: vm start R-GASTEIZ 
+2026-12-17T16:22:00.076Z HYPERVISOR: exec_cmd: vm extract_config R-GASTEIZ 
+2026-12-17T16:22:00.077Z HYPERVISOR: exec_cmd: vm extract_config R-GASTEIZ 
+2026-12-17T16:55:14.923Z HYPERVISOR: exec_cmd: vm get_status R-GASTEIZ 
+2026-12-17T16:55:14.924Z HYPERVISOR: exec_cmd: vm stop R-GASTEIZ 
+2026-12-17T16:55:15.093Z VM: VM R-GASTEIZ shutdown.
+2026-12-17T16:55:15.094Z HYPERVISOR: exec_cmd: vm extract_config R-GASTEIZ 
+2026-12-17T16:55:19.002Z HYPERVISOR: exec_cmd: vm set_ghost_status R-GASTEIZ 2 
+2026-12-17T16:55:19.008Z HYPERVISOR: exec_cmd: vm set_ghost_file R-GASTEIZ /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/c2691-adventerprisek9-mz.124-15.T14.image-192.ghost 
+2026-12-17T16:55:19.010Z HYPERVISOR: exec_cmd: vm get_status R-GASTEIZ 
+2026-12-17T16:55:19.014Z HYPERVISOR: exec_cmd: vm set_config R-GASTEIZ configs/i2_startup-config.cfg 
+2026-12-17T16:55:19.015Z HYPERVISOR: exec_cmd: vm start R-GASTEIZ 
+2026-12-17T16:55:49.262Z HYPERVISOR: exec_cmd: vm extract_config R-GASTEIZ 
+2026-12-17T16:55:49.265Z HYPERVISOR: exec_cmd: vm extract_config R-GASTEIZ 
+2026-12-17T17:36:28.282Z HYPERVISOR: exec_cmd: vm get_status R-GASTEIZ 
+2026-12-17T17:36:28.283Z HYPERVISOR: exec_cmd: vm stop R-GASTEIZ 
+2026-12-17T17:36:28.432Z VM: VM R-GASTEIZ shutdown.
+2026-12-17T17:36:28.437Z HYPERVISOR: exec_cmd: vm extract_config R-GASTEIZ 
+2026-12-17T17:37:03.533Z HYPERVISOR: exec_cmd: vm get_status R-GASTEIZ 
+2026-12-17T17:37:03.534Z HYPERVISOR: exec_cmd: vm extract_config R-GASTEIZ 
+2026-12-17T17:37:04.043Z HYPERVISOR: exec_cmd: vm get_status R-GASTEIZ 
+2026-12-17T17:37:04.043Z HYPERVISOR: exec_cmd: vm extract_config R-GASTEIZ 
+2026-12-17T17:37:04.045Z HYPERVISOR: exec_cmd: vm delete R-GASTEIZ 
+2026-12-17T17:37:04.045Z VM: VM R-GASTEIZ destroyed.
+2026-12-17T17:37:04.046Z HYPERVISOR: exec_cmd: hypervisor stop 
+2026-12-17T17:37:04.390Z HYPERVISOR: Stopped.
+2026-12-17T17:37:04.390Z GENERAL: reset done.

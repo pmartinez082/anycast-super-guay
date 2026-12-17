@@ -1,0 +1,96 @@
+2026-12-14T16:00:58.621Z HYPERVISOR: Release 0.2.23-amd64/Linux (tag 2023010200)
+2026-12-14T16:00:58.621Z HYPERVISOR: Started on IP = 127.0.0.1, TCP port = 54613.
+2026-12-14T16:00:58.625Z HYPERVISOR: exec_cmd: hypervisor version 
+2026-12-14T16:00:58.626Z HYPERVISOR: exec_cmd: hypervisor working_dir /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips 
+2026-12-14T16:00:58.626Z GENERAL: working_dir=/home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips
+2026-12-14T16:00:58.627Z HYPERVISOR: exec_cmd: hypervisor working_dir /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/260bab6a-f5dd-4cb5-9714-f3ad3d53a0a9 
+2026-12-14T16:00:58.627Z GENERAL: working_dir=/home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/260bab6a-f5dd-4cb5-9714-f3ad3d53a0a9
+2026-12-14T16:00:58.627Z HYPERVISOR: exec_cmd: vm create R-APAC 2 c2691 
+2026-12-14T16:00:58.628Z VM: VM R-APAC created.
+2026-12-14T16:00:58.629Z HYPERVISOR: exec_cmd: vm set_con_tcp_port R-APAC 5002 
+2026-12-14T16:00:58.629Z HYPERVISOR: exec_cmd: vm set_aux_tcp_port R-APAC 5003 
+2026-12-14T16:00:58.630Z HYPERVISOR: exec_cmd: c2691 get_mac_addr R-APAC 
+2026-12-14T16:00:58.630Z HYPERVISOR: exec_cmd: vm set_ram R-APAC 192 
+2026-12-14T16:00:58.631Z HYPERVISOR: exec_cmd: vm set_nvram R-APAC 256 
+2026-12-14T16:00:58.632Z HYPERVISOR: exec_cmd: vm set_ios R-APAC /home/crash/GNS3/images/IOS/c2691-adventerprisek9-mz.124-15.T14.image 
+2026-12-14T16:00:58.634Z HYPERVISOR: exec_cmd: vm get_status R-APAC 
+2026-12-14T16:00:58.634Z HYPERVISOR: exec_cmd: vm set_idle_pc R-APAC 0x60bcf9f8 
+2026-12-14T16:00:58.635Z HYPERVISOR: exec_cmd: vm set_disk0 R-APAC 0 
+2026-12-14T16:00:58.636Z HYPERVISOR: exec_cmd: c2691 set_mac_addr R-APAC c002.3d5e.0000 
+2026-12-14T16:00:58.637Z HYPERVISOR: exec_cmd: vm get_status R-APAC 
+2026-12-14T16:00:58.638Z HYPERVISOR: exec_cmd: vm slot_add_binding R-APAC 1 0 NM-1FE-TX 
+2026-12-14T16:00:58.958Z HYPERVISOR: exec_cmd: nio create_udp udp-bbeda8c1-fea1-4199-af14-aa92387c233f 10004 127.0.0.1 10005 
+2026-12-14T16:00:59.178Z HYPERVISOR: exec_cmd: vm slot_add_nio_binding R-APAC 0 1 udp-bbeda8c1-fea1-4199-af14-aa92387c233f 
+2026-12-14T16:00:59.179Z HYPERVISOR: exec_cmd: vm get_status R-APAC 
+2026-12-14T16:00:59.213Z HYPERVISOR: exec_cmd: nio create_udp udp-49e8e3d8-4833-44cd-933c-885fb72af006 10008 127.0.0.1 10009 
+2026-12-14T16:00:59.217Z HYPERVISOR: exec_cmd: vm slot_add_nio_binding R-APAC 0 0 udp-49e8e3d8-4833-44cd-933c-885fb72af006 
+2026-12-14T16:00:59.218Z HYPERVISOR: exec_cmd: vm get_status R-APAC 
+2026-12-14T17:22:11.578Z HYPERVISOR: exec_cmd: nio create_udp udp-c1179ea8-a679-42e7-a3a3-a994c6b2f1c8 10024 127.0.0.1 10025 
+2026-12-14T17:22:11.579Z HYPERVISOR: exec_cmd: vm slot_add_nio_binding R-APAC 1 0 udp-c1179ea8-a679-42e7-a3a3-a994c6b2f1c8 
+2026-12-14T17:22:11.579Z HYPERVISOR: exec_cmd: vm get_status R-APAC 
+2026-12-14T17:22:14.307Z HYPERVISOR: exec_cmd: vm create Ghost 0 c2691 
+2026-12-14T17:22:14.308Z VM: VM Ghost created.
+2026-12-14T17:22:14.309Z HYPERVISOR: exec_cmd: vm set_ios Ghost /home/crash/GNS3/images/IOS/c2691-adventerprisek9-mz.124-15.T14.image 
+2026-12-14T17:22:14.310Z HYPERVISOR: exec_cmd: vm set_ghost_status Ghost 1 
+2026-12-14T17:22:14.311Z HYPERVISOR: exec_cmd: vm set_ghost_file Ghost /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/c2691-adventerprisek9-mz.124-15.T14.image-192.ghost 
+2026-12-14T17:22:14.311Z HYPERVISOR: exec_cmd: vm set_ram Ghost 192 
+2026-12-14T17:22:14.312Z HYPERVISOR: exec_cmd: vm get_status Ghost 
+2026-12-14T17:22:14.313Z HYPERVISOR: exec_cmd: vm set_config Ghost configs/i0_startup-config.cfg 
+2026-12-14T17:22:14.314Z HYPERVISOR: exec_cmd: vm start Ghost 
+2026-12-14T17:22:14.826Z HYPERVISOR: exec_cmd: vm get_status Ghost 
+2026-12-14T17:22:15.482Z HYPERVISOR: exec_cmd: vm stop Ghost 
+2026-12-14T17:22:15.543Z VM: VM Ghost shutdown.
+2026-12-14T17:22:15.544Z HYPERVISOR: exec_cmd: vm extract_config Ghost 
+2026-12-14T17:22:15.546Z HYPERVISOR: exec_cmd: vm clean_delete Ghost 
+2026-12-14T17:22:15.546Z VM: VM Ghost destroyed.
+2026-12-14T17:22:15.549Z HYPERVISOR: exec_cmd: vm set_ghost_status R-APAC 2 
+2026-12-14T17:22:15.549Z HYPERVISOR: exec_cmd: vm set_ghost_file R-APAC /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/c2691-adventerprisek9-mz.124-15.T14.image-192.ghost 
+2026-12-14T17:22:15.550Z HYPERVISOR: exec_cmd: vm get_status R-APAC 
+2026-12-14T17:22:15.553Z HYPERVISOR: exec_cmd: vm set_config R-APAC configs/i2_startup-config.cfg 
+2026-12-14T17:22:15.554Z HYPERVISOR: exec_cmd: vm start R-APAC 
+2026-12-14T17:22:25.818Z HYPERVISOR: exec_cmd: vm get_status R-APAC 
+2026-12-14T17:22:25.819Z HYPERVISOR: exec_cmd: vm slot_disable_nio R-APAC 1 0 
+2026-12-14T17:22:25.822Z HYPERVISOR: exec_cmd: vm slot_remove_nio_binding R-APAC 1 0 
+2026-12-14T17:22:25.825Z HYPERVISOR: exec_cmd: nio delete udp-c1179ea8-a679-42e7-a3a3-a994c6b2f1c8 
+2026-12-14T17:22:35.345Z HYPERVISOR: exec_cmd: vm get_status R-APAC 
+2026-12-14T17:22:35.345Z HYPERVISOR: exec_cmd: vm stop R-APAC 
+2026-12-14T17:22:35.436Z VM: VM R-APAC shutdown.
+2026-12-14T17:22:35.436Z HYPERVISOR: exec_cmd: vm extract_config R-APAC 
+2026-12-14T17:23:15.465Z HYPERVISOR: exec_cmd: nio create_udp udp-ae11c872-c7a4-4815-9e2d-b78ceb3eab6c 10028 127.0.0.1 10029 
+2026-12-14T17:23:15.466Z HYPERVISOR: exec_cmd: vm slot_add_nio_binding R-APAC 1 0 udp-ae11c872-c7a4-4815-9e2d-b78ceb3eab6c 
+2026-12-14T17:23:15.466Z HYPERVISOR: exec_cmd: vm get_status R-APAC 
+2026-12-14T17:23:20.625Z HYPERVISOR: exec_cmd: vm set_ghost_status R-APAC 2 
+2026-12-14T17:23:20.628Z HYPERVISOR: exec_cmd: vm set_ghost_file R-APAC /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/c2691-adventerprisek9-mz.124-15.T14.image-192.ghost 
+2026-12-14T17:23:20.629Z HYPERVISOR: exec_cmd: vm get_status R-APAC 
+2026-12-14T17:23:20.632Z HYPERVISOR: exec_cmd: vm set_config R-APAC configs/i2_startup-config.cfg 
+2026-12-14T17:23:20.632Z HYPERVISOR: exec_cmd: vm start R-APAC 
+2026-12-14T17:23:50.858Z HYPERVISOR: exec_cmd: vm extract_config R-APAC 
+2026-12-14T17:23:50.873Z HYPERVISOR: exec_cmd: vm extract_config R-APAC 
+2026-12-14T18:02:21.201Z HYPERVISOR: exec_cmd: vm extract_config R-APAC 
+2026-12-14T18:02:21.207Z HYPERVISOR: exec_cmd: vm extract_config R-APAC 
+2026-12-14T18:28:21.393Z HYPERVISOR: exec_cmd: vm extract_config R-APAC 
+2026-12-14T18:28:21.405Z HYPERVISOR: exec_cmd: vm extract_config R-APAC 
+2026-12-14T18:34:11.005Z HYPERVISOR: exec_cmd: vm get_status R-APAC 
+2026-12-14T18:34:11.005Z HYPERVISOR: exec_cmd: vm stop R-APAC 
+2026-12-14T18:34:11.125Z VM: VM R-APAC shutdown.
+2026-12-14T18:34:11.125Z HYPERVISOR: exec_cmd: vm extract_config R-APAC 
+2026-12-14T18:34:20.459Z HYPERVISOR: exec_cmd: vm set_ghost_status R-APAC 2 
+2026-12-14T18:34:20.459Z HYPERVISOR: exec_cmd: vm set_ghost_file R-APAC /home/crash/GNS3/projects/e33e00ab-d888-4e1e-b80c-383596fb5dc6/project-files/dynamips/c2691-adventerprisek9-mz.124-15.T14.image-192.ghost 
+2026-12-14T18:34:20.460Z HYPERVISOR: exec_cmd: vm get_status R-APAC 
+2026-12-14T18:34:20.461Z HYPERVISOR: exec_cmd: vm set_config R-APAC configs/i2_startup-config.cfg 
+2026-12-14T18:34:20.461Z HYPERVISOR: exec_cmd: vm start R-APAC 
+2026-12-14T18:34:50.714Z HYPERVISOR: exec_cmd: vm extract_config R-APAC 
+2026-12-14T18:34:50.716Z HYPERVISOR: exec_cmd: vm extract_config R-APAC 
+2026-12-14T18:54:50.864Z HYPERVISOR: exec_cmd: vm extract_config R-APAC 
+2026-12-14T18:54:50.865Z HYPERVISOR: exec_cmd: vm extract_config R-APAC 
+2026-12-14T18:54:54.440Z HYPERVISOR: exec_cmd: vm get_status R-APAC 
+2026-12-14T18:54:54.440Z HYPERVISOR: exec_cmd: vm stop R-APAC 
+2026-12-14T18:54:54.556Z VM: VM R-APAC shutdown.
+2026-12-14T18:54:54.556Z HYPERVISOR: exec_cmd: vm extract_config R-APAC 
+2026-12-14T18:55:05.135Z HYPERVISOR: exec_cmd: vm get_status R-APAC 
+2026-12-14T18:55:05.135Z HYPERVISOR: exec_cmd: vm extract_config R-APAC 
+2026-12-14T18:55:05.137Z HYPERVISOR: exec_cmd: vm delete R-APAC 
+2026-12-14T18:55:05.137Z VM: VM R-APAC destroyed.
+2026-12-14T18:55:05.138Z HYPERVISOR: exec_cmd: hypervisor stop 
+2026-12-14T18:55:05.160Z HYPERVISOR: Stopped.
+2026-12-14T18:55:05.160Z GENERAL: reset done.
