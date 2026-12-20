@@ -1,116 +1,146 @@
-# anycast-super-guay
-# Guía de migración de la maqueta GNS3 a MAAS + Juju
+# ANYCAST SUPER GUAY
+
+## Migración exclusiva de los clústeres Kubernetes
+
+**Versión:** integrada\
+**Alcance:** sustitución de los clústeres `kubeadm` por Canonical
+Kubernetes gestionado por Juju.\
+**Fuera del alcance:** migración o reconstrucción de Core, Edge Bilbao y
+Edge Donosti.
+
+------------------------------------------------------------------------
 
 ## 1. Objetivo y alcance
 
-Esta guía describe cómo trasladar a la nube MAAS la arquitectura
-validada en la maqueta GNS3, sustituyendo los clústeres instalados con
-`kubeadm` por clústeres Canonical Kubernetes gestionados mediante Juju.
+Esta guía describe la migración de los dos clústeres Kubernetes de la
+maqueta GNS3 a máquinas gestionadas por MAAS y Canonical Kubernetes
+mediante Juju.
 
-Se mantienen sin cambios los tres routers FRR de la maqueta:
+**Solo se migran los clústeres Kubernetes.** Los tres routers permanecen
+en sus máquinas actuales:
 
--   **Core**, AS111.
--   **Edge Bilbao**, AS222.
--   **Edge Donosti**, AS333.
+-   Core, AS111.
+-   Edge Bilbao, AS222.
+-   Edge Donosti, AS333.
 
-También se mantiene el diseño de red, el direccionamiento de tránsito,
-la arquitectura WireGuard y el anuncio Anycast de la VIP común.
+Se conservan la topología de red, las interfaces y direcciones de los
+routers, las redes de tránsito, FRR, las políticas BGP, WireGuard en los
+Edge y el diseño Anycast. Los únicos cambios en los routers serán los
+imprescindibles para sustituir los peers WireGuard de los antiguos nodos
+Kubernetes por los nuevos nodos MAAS y, si cambia el direccionamiento
+underlay, actualizar sus endpoints.
 
 La fase de orquestación Python que modificará dinámicamente las
-preferencias BGP queda expresamente fuera de esta guía. Se documenta
-como una ampliación posterior.
+preferencias BGP queda fuera del alcance de esta migración. Se contempla
+como ampliación posterior.
 
-> **Importante:** los comandos y nombres de las aplicaciones Juju se
-> deben contrastar con el estado real del controlador y de cada modelo
-> antes de ejecutarlos. Esta guía no presupone opciones de configuración
-> del charm que no hayan sido verificadas en la versión instalada.
+> **Advertencia:** los comandos y nombres de opciones de Juju deben
+> contrastarse con el controlador, el modelo y la revisión real del
+> charm instalados. No se presuponen opciones de configuración de `k8`
+> que no hayan sido verificadas.
+
+### 1.1. Componentes que se migran y que permanecen
+
+  -----------------------------------------------------------------------
+  Componente                          Acción
+  ----------------------------------- -----------------------------------
+  Kubernetes Bilbao instalado con     Sustituir por Canonical Kubernetes
+  kubeadm                             gestionado por Juju
+
+  Kubernetes Donosti instalado con    Sustituir por Canonical Kubernetes
+  kubeadm                             gestionado por Juju
+
+  Core                                Se conserva sin migración
+
+  Edge Bilbao                         Se conserva sin migración
+
+  Edge Donosti                        Se conserva sin migración
+
+  FRR de Core y Edge                  Se conserva
+
+  ASN 111, 222 y 333                  Se conservan
+
+  Redes de tránsito                   Se conservan
+
+  Políticas BGP y Local Preference    Se conservan
+
+  WireGuard de los Edge               Se conserva; se actualizan los
+                                      peers Kubernetes
+
+  WireGuard de los antiguos nodos     Se sustituye por configuración
+  kubeadm                             nueva en los nodos MAAS
+
+  Orquestador Python                  Fuera del alcance
+  -----------------------------------------------------------------------
 
 ## 2. Arquitectura objetivo
 
-### 2.1. Componentes
+### 2.1: Componentes por PoP
 
-Cada PoP tendrá su propio modelo Juju y su propio clúster Kubernetes:
+Cada PoP tendrá un clúster Kubernetes de tres nodos: un controller (control plane) y dos workers. El controller será también el gateway WireGuard del PoP. Los workers no ejecutarán WireGuard.
 
-  -----------------------------------------------------------------------
-  PoP           Modelo Juju     Aplicación    Aplicación    Edge
-                                control plane worker        
-  ------------- --------------- ------------- ------------- -------------
-  Bilbao        `pop-bilbo`     `k8`          `k8-worker`   Edge Bilbao,
-                                                            AS222
+| PoP | Modelo Juju | Control plane / gateway | Workers | Edge |
+|---|---|---|---|---|
+| Bilbao | `pop-bilbo` | `k8/0` — 1 nodo | 2 unidades/nodos `k8-worker` | Edge Bilbao, AS222 |
+| Donosti | `pop-donosti` | `k8/0` — 1 nodo | 2 unidades/nodos `k8-worker` | Edge Donosti, AS333 |
 
-  Donosti       `pop-donosti`   `k8`          `k8-worker`   Edge Donosti,
-                                                            AS333
-  -----------------------------------------------------------------------
+Cada PoP mantiene su propio modelo Juju y su propio clúster Kubernetes. Los clústeres permanecen independientes.
 
-El Core permanece fuera de Kubernetes y conserva FRR, AS111.
+> La correspondencia exacta entre aplicaciones, unidades Juju y máquinas MAAS debe verificarse con `juju status --relations` y `juju machines`. Los nombres `k8/0` y `k8-worker` describen la intención del despliegue, no garantizan por sí solos la colocación física. Hay que confirmar que el control plane está en la máquina elegida como gateway.
 
-Los routers de GNS3 se reutilizan tal como están. No se debe reconstruir
-ni cambiar su topología para realizar esta migración.
+### 2.2: Plano de red y direccionamiento de referencia
 
-### 2.2. Plano de red
+Se conserva la LAN compartida de cada PoP y las redes de tránsito existentes. Cada clúster tendrá tres direcciones underlay: una para el controller y dos para los workers.
 
-El diseño mantiene tres redes de transporte:
+| Equipo/interfaz | Dirección de referencia |
+|---|---:|
+| Controller Kubernetes Bilbao | `172.16.0.11/24` |
+| Worker 1 Kubernetes Bilbao | `172.16.0.13/24` |
+| Worker 2 Kubernetes Bilbao | `172.16.0.14/24` |
+| Edge Bilbao, red PoP | `172.16.0.12/24` |
+| Edge Bilbao, tránsito | `172.16.1.12/24` |
+| Core, tránsito Bilbao | `172.16.1.1/24` |
+| Controller Kubernetes Donosti | `172.16.0.21/24` |
+| Worker 1 Kubernetes Donosti | `172.16.0.23/24` |
+| Worker 2 Kubernetes Donosti | `172.16.0.24/24` |
+| Edge Donosti, red PoP | `172.16.0.22/24` |
+| Edge Donosti, tránsito | `172.16.2.22/24` |
+| Core, tránsito Donosti | `172.16.2.1/24` |
 
-  Red               Uso
-  ----------------- --------------------------------------
-  `172.16.0.0/24`   Red compartida de acceso de los PoPs
-  `172.16.1.0/24`   Tránsito Edge Bilbao--Core
-  `172.16.2.0/24`   Tránsito Edge Donosti--Core
+Las direcciones de los workers `.13`, `.14`, `.23` y `.24` son propuestas de planificación, no asignaciones ya confirmadas por MAAS. Reservarlas en MAAS o sustituirlas por las direcciones que se decidan para el despliegue. La dirección del controller debe quedar reservada porque también será el endpoint underlay del peer WireGuard del Edge.
 
-Los dos clústeres comparten el medio físico de la red de PoP, pero no
-deben obtener conectividad IP directa entre sí. El aislamiento se aplica
-mediante filtrado/ACL y la política de túneles. No se debe interpretar
-la red compartida de capa 2 como autorización para enrutar tráfico entre
-clústeres.
+Las dos LAN de PoP pueden conservar el mismo prefijo en ubicaciones físicamente separadas. No deben interconectarse ni anunciarse entre sí.
 
-Direcciones de referencia de la maqueta:
+### 2.3. CIDR de Kubernetes
 
-  Equipo/interfaz               Dirección
-  ----------------------------- ------------------
-  Kubernetes Bilbao, red PoP    `172.16.0.11/24`
-  Edge Bilbao, red PoP          `172.16.0.12/24`
-  Edge Bilbao, tránsito Core    `172.16.1.12/24`
-  Core, tránsito Bilbao         `172.16.1.1/24`
-  Kubernetes Donosti, red PoP   `172.16.0.21/24`
-  Edge Donosti, red PoP         `172.16.0.22/24`
-  Edge Donosti, tránsito Core   `172.16.2.22/24`
-  Core, tránsito Donosti        `172.16.2.1/24`
+Se conservan como referencia los CIDR diferenciados de la maqueta:
 
-Estas direcciones son las de referencia de la maqueta. Antes del
-despliegue en MAAS hay que comprobar que las subredes, VLAN, gateways,
-reservas y direcciones asignadas por MAAS coinciden con el plan real. No
-se deben copiar direcciones a ciegas si la infraestructura MAAS utiliza
-otro direccionamiento.
+-   Bilbao: `192.168.0.0/16`.
+-   Donosti: `192.169.0.0/16`.
 
-### 2.3. WireGuard y BGP
+La configuración del CNI y del Pod CIDR debe hacerse mediante las
+opciones soportadas por la revisión de Canonical Kubernetes desplegada.
+No se debe instalar Calico encima del CNI que gestiona el charm ni
+asumir que el CNI de GNS3 se traslada a MAAS.
 
-Se mantiene un túnel independiente entre cada clúster y su Edge:
+### 2.4: WireGuard y BGP
 
-  Túnel     Nodo Kubernetes   Edge              Red WG
-  --------- ----------------- ----------------- -----------------
-  Bilbao    `10.200.0.1/30`   `10.200.0.2/30`   `10.200.0.0/30`
-  Donosti   `10.201.0.1/30`   `10.201.0.2/30`   `10.201.0.0/30`
+Se establece **un único túnel WireGuard por PoP**, entre el controller Kubernetes de ese PoP y su Edge local. El controller actúa como gateway del túnel. Los dos workers no tienen interfaz WireGuard ni peers WireGuard propios.
 
-WireGuard proporciona conectividad cifrada entre el nodo Kubernetes y su
-Edge. **WireGuard no ejecuta BGP**: FRR en el Edge y el speaker BGP de
-MetalLB intercambian rutas sobre la interfaz WireGuard.
+| PoP | Extremo Kubernetes | Extremo Edge | Red WG |
+|---|---|---|---|
+| Bilbao | Controller `10.200.0.1/30` | Edge `10.200.0.2/30` | `10.200.0.0/30` |
+| Donosti | Controller `10.201.0.1/30` | Edge `10.201.0.2/30` | `10.201.0.0/30` |
 
-No se crea un túnel directo Bilbao--Donosti.
+WireGuard cifra el transporte entre controller y Edge. No ejecuta BGP. La sesión BGP de MetalLB con el Edge debe utilizar las direcciones WireGuard indicadas, siempre que la configuración soportada por la versión desplegada permita fijar el speaker/BGP peer en el controller y seleccionar esas direcciones.
 
-ASN previstos:
+**Condición necesaria:** el speaker de MetalLB que establece la sesión BGP con el Edge debe ejecutarse en el controller, o la solución gestionada por el charm debe proporcionar un mecanismo equivalente para que el vecino BGP tenga como origen la dirección WireGuard del controller. No se debe asumir que MetalLB, por defecto, ejecutará el speaker únicamente en el controller. Hay que verificar la capacidad de fijar la selección de nodos del speaker mediante la interfaz soportada por el charm `k8`.
 
-  Componente            ASN
-  ----------------- -------
-  Core                  111
-  Edge Bilbao           222
-  Edge Donosti          333
-  MetalLB Bilbao      64512
-  MetalLB Donosti     64513
+El Edge anuncia/aprende la VIP a través de esa sesión BGP. El tráfico dirigido a la VIP llega por WireGuard al controller y el dataplane de Kubernetes/Cilium debe entregarlo al backend del Service, que puede estar en cualquiera de los tres nodos. Por ello, Cilium y el encaminamiento entre nodos deben estar operativos. No basta con que el túnel esté levantado.
 
-Los ASN de MetalLB son distintos entre PoPs y distintos de los ASN de
-sus respectivos Edge, porque las sesiones entre MetalLB y Edge son eBGP.
+No se crea un túnel directo Bilbao–Donosti. Tampoco se crean peers WireGuard para los workers.
 
-### 2.4. VIP Anycast
+### 2.5. VIP Anycast
 
 La VIP común del servicio es:
 
@@ -119,72 +149,81 @@ La VIP común del servicio es:
 ```
 
 El mismo prefijo se asigna a un Service `LoadBalancer` en cada clúster.
-MetalLB lo anuncia a su Edge local. Cada Edge lo propaga al Core por
-eBGP.
-
-El Core aprende dos caminos para el mismo prefijo:
+MetalLB anuncia el prefijo al Edge local y cada Edge lo propaga al Core
+por eBGP.
 
 ``` text
-Core AS111
-  ├── Edge Bilbao AS222  ── WireGuard ── MetalLB Bilbao AS64512
-  └── Edge Donosti AS333 ── WireGuard ── MetalLB Donosti AS64513
+                         Core AS111
+                         /        \
+                        /          \
+              Edge Bilbao        Edge Donosti
+                 AS222               AS333
+                   |                   |
+               WireGuard           WireGuard
+                   |                   |
+            MetalLB Bilbao      MetalLB Donosti
+                AS64512             AS64513
+                   |                   |
+             Kubernetes           Kubernetes
+               Bilbao               Donosti
 
-Prefijo común: 198.51.100.3/32
+                 VIP común: 198.51.100.3/32
 ```
 
-La selección del camino se realizará inicialmente con la política BGP ya
-validada en Core. La automatización de Local Preference basada en
-métricas se abordará en una fase posterior.
+La política inicial de Core conserva Bilbao como preferido con Local
+Preference 200 y Donosti como respaldo con Local Preference 100. Esta
+política ya fue validada en la maqueta y no se modifica durante la
+migración salvo que sea imprescindible.
 
-## 3. Diferencias importantes entre kubeadm y Juju
+## 3. Diferencias entre kubeadm y Juju
 
-La instalación GNS3 utiliza `kubeadm`, Calico y una instalación manual
-de MetalLB. En MAAS se utilizará Canonical Kubernetes gestionado por
-Juju.
+En GNS3 se utilizó kubeadm, Calico y una instalación manual de MetalLB.
+En MAAS se utilizará Canonical Kubernetes gestionado por Juju.
 
 Por tanto:
 
 -   No ejecutar `kubeadm init`, `kubeadm join` ni `kubeadm reset` en las
     máquinas gestionadas por Juju.
 -   No instalar manualmente otro CNI sobre el CNI que gestiona el charm.
--   No instalar MetalLB por Helm ni aplicar manualmente sus manifiestos
-    upstream en los clústeres gestionados por Juju.
+-   No instalar MetalLB por Helm ni aplicar manifiestos upstream de
+    MetalLB por defecto.
 -   No modificar Cilium fuera de las opciones, relaciones o acciones
     soportadas por la versión del charm `k8`.
 -   La configuración de MetalLB debe realizarse mediante el mecanismo
-    soportado por el charm `k8` instalado.
--   WireGuard en los nodos Kubernetes y la configuración de FRR en los
-    routers se mantienen como componentes de red del diseño. Hay que
-    asegurar que su instalación y configuración son persistentes y
-    compatibles con el ciclo de vida de las máquinas gestionadas por
-    MAAS/Juju.
+    soportado por el charm instalado.
+-   WireGuard en los nodos Kubernetes es un componente del sistema
+    operativo y debe instalarse y mantenerse mediante un mecanismo
+    persistente compatible con la gestión de las máquinas.
+-   WireGuard y FRR de los routers no se migran ni se reconstruyen.
 
-La configuración concreta de MetalLB y sus peers debe obtenerse de la
-documentación y de los metadatos de la versión del charm desplegada. No
-se deben inventar nombres de opciones de Juju ni asumir que los nombres
-de configuración de la versión de la maqueta son idénticos.
+La configuración concreta de MetalLB, sus peers, pools y anuncios debe
+obtenerse de la documentación y metadatos de la revisión del charm
+desplegada. No inventar nombres de opciones de Juju.
 
 ## 4. Prerrequisitos y comprobaciones
 
-Antes de desplegar, verificar:
+Antes de desplegar:
 
 1.  MAAS tiene registradas y disponibles las máquinas destinadas a ambos
     PoPs.
-2.  Las máquinas tienen las interfaces conectadas a las VLAN/subredes
-    correctas.
+2.  Las máquinas están conectadas a las VLAN y subredes correctas.
 3.  Los modelos `pop-bilbo` y `pop-donosti` existen en el controlador
     Juju previsto.
-4.  Las aplicaciones y unidades actuales se han inventariado, incluyendo
-    sus constraints y relaciones.
+4.  Se han inventariado las aplicaciones y unidades existentes,
+    constraints y relaciones.
 5.  Los routers conservan las direcciones, ASN, vecinos y políticas FRR
     de la maqueta.
 6.  Las ACL/firewall permiten el tráfico necesario entre cada nodo y su
-    Edge, y entre cada Edge y Core.
+    Edge y entre Edge y Core.
 7.  No existe conectividad IP no deseada entre los dos clústeres.
-8.  Se dispone de un procedimiento de acceso de administración
-    independiente de las interfaces de servicio.
+8.  Se dispone de acceso de administración independiente de las
+    interfaces de servicio.
+9.  Se conoce la dirección underlay definitiva de cada nuevo nodo
+    Kubernetes.
+10. Se ha definido cómo se instalará y persistirá WireGuard en las
+    máquinas MAAS.
 
-Comandos iniciales:
+Comandos iniciales desde el equipo administrador:
 
 ``` bash
 juju controllers
@@ -193,8 +232,7 @@ juju models
 juju switch
 ```
 
-Seleccionar el controlador y el modelo correspondiente antes de
-consultar o modificar recursos:
+Seleccionar y revisar Bilbao:
 
 ``` bash
 juju switch <controlador>:pop-bilbo
@@ -202,7 +240,7 @@ juju status --relations
 juju show-model
 ```
 
-Para Donosti:
+Seleccionar y revisar Donosti:
 
 ``` bash
 juju switch <controlador>:pop-donosti
@@ -225,36 +263,36 @@ juju show-charm k8
 juju actions k8
 ```
 
-Si el comando `juju show-charm` no está disponible en la versión de Juju
-utilizada, consultar los metadatos del charm desde el método soportado
-por esa versión.
+Si `juju show-charm` no está disponible en la versión instalada,
+consultar los metadatos mediante el método soportado por esa versión de
+Juju.
 
 Revisar específicamente:
 
--   Versión del charm `k8`.
+-   Versión y revisión del charm `k8`.
 -   Configuración de red y CNI.
+-   Selección de interfaz y dirección de nodo.
+-   CIDR de Pods.
 -   Gestión de LoadBalancer/MetalLB.
--   Opciones para ASN local, peers, direcciones de peer y anuncios de
-    prefijos.
+-   Opciones para ASN local, peers, direcciones de peer y anuncios.
 -   Relaciones entre `k8` y `k8-worker`.
--   Acciones disponibles para configurar o reconciliar los componentes
-    de red.
+-   Acciones disponibles para configurar o reconciliar componentes de
+    red.
 
-No aplicar aún configuración de MetalLB. Primero hay que confirmar qué
-interfaz de configuración expone la versión desplegada del charm y si se
-gestiona por opciones, relaciones, integraciones o acciones.
+No aplicar aún configuración de MetalLB. Primero confirmar qué interfaz
+expone la revisión desplegada y si se gestiona por opciones, relaciones,
+integraciones o acciones.
 
 ## 6. Despliegue de los clústeres mediante Juju
 
-El despliegue debe reproducir el esquema que ya existe en Juju:
+La estructura objetivo es:
 
 -   Modelo `pop-bilbo`, con `k8` y `k8-worker`.
 -   Modelo `pop-donosti`, con `k8` y `k8-worker`.
 
 Si los modelos ya contienen aplicaciones funcionales, no volver a
-desplegarlas sin revisar antes el estado. Esta guía contempla tanto una
-instalación nueva como la adaptación de modelos existentes, pero no se
-deben ejecutar comandos destructivos sobre un modelo en producción.
+desplegarlas sin revisar el estado. No ejecutar comandos destructivos
+sobre un modelo en producción.
 
 ### 6.1. Bilbao
 
@@ -263,32 +301,22 @@ juju switch <controlador>:pop-bilbo
 juju status --relations
 ```
 
-Comprobar que la aplicación control plane `k8` y las unidades
-`k8-worker` están desplegadas y que todas las unidades están en estado
-esperado.
+Comprobar que `k8` y las unidades `k8-worker` están desplegadas y en
+estado esperado.
 
-Si se trata de un despliegue nuevo, utilizar el procedimiento de
-despliegue correspondiente a la versión exacta del charm y a la
-configuración MAAS disponible. No se incluye aquí una línea
-`juju deploy` genérica porque los nombres de canal, revisión,
-constraints, número de unidades y opciones deben corresponder al entorno
-real.
-
-Comprobar el estado:
-
-``` bash
-juju status --relations
-```
+Si es un despliegue nuevo, utilizar el procedimiento correspondiente a
+la versión exacta del charm y a la configuración MAAS. No utilizar una
+línea `juju deploy` genérica sin verificar canal, revisión, constraints,
+número de unidades y opciones.
 
 Obtener el kubeconfig mediante el método soportado por el charm y
-guardarlo en el contexto previsto para Bilbao. En el entorno existente
-se utiliza:
+guardarlo en:
 
 ``` text
 ~/.kube/config
 ```
 
-Verificar el contexto y el endpoint:
+Verificar:
 
 ``` bash
 kubectl config current-context
@@ -296,205 +324,257 @@ kubectl cluster-info
 kubectl get nodes -o wide
 ```
 
-No confiar únicamente en el nombre del contexto para identificar el
-clúster. Comprobar el endpoint de API y los nodos.
+Comprobar el endpoint de API y los nodos; no confiar únicamente en el
+nombre del contexto.
 
 ### 6.2. Donosti
-
-Repetir el procedimiento en el modelo independiente:
 
 ``` bash
 juju switch <controlador>:pop-donosti
 juju status --relations
 ```
 
-Obtener y guardar el kubeconfig de Donosti. En el entorno existente se
-utiliza:
+Obtener el kubeconfig de Donosti y guardarlo en:
 
 ``` text
 ~/.kube/donosti-config
 ```
 
-Verificar el clúster:
+Verificar:
 
 ``` bash
-export KUBECONFIG=~/.kube/donosti-config
-kubectl cluster-info
-kubectl get nodes -o wide
+kubectl --kubeconfig ~/.kube/donosti-config cluster-info
+kubectl --kubeconfig ~/.kube/donosti-config get nodes -o wide
 ```
 
-Para volver al kubeconfig por defecto:
-
-``` bash
-unset KUBECONFIG
-```
-
-Los dos clústeres deben permanecer independientes. No unir los nodos de
-un PoP al otro clúster ni crear una relación de red entre ellos que no
+Los dos clústeres deben permanecer independientes. No unir nodos de un
+PoP al otro clúster ni crear una relación de red entre ellos que no
 forme parte del diseño.
 
 ## 7. Red de los nodos Kubernetes
 
-Cada nodo debe utilizar como dirección de nodo la interfaz conectada a
-su red de PoP, no la interfaz NAT ni la interfaz de gestión.
+Cada PoP tendrá tres nodos en la LAN correspondiente:
 
-Direcciones de referencia:
+- Bilbao: controller `172.16.0.11`, workers `172.16.0.13` y `172.16.0.14`.
+- Donosti: controller `172.16.0.21`, workers `172.16.0.23` y `172.16.0.24`.
 
--   Bilbao: `172.16.0.11`.
--   Donosti: `172.16.0.21`.
+Los workers utilizan la red física del PoP y la red de nodos de Kubernetes. No tienen WireGuard. El controller tiene, además de su interfaz underlay, la interfaz `wg0`.
 
-En MAAS, verificar que la interfaz y la dirección que utiliza Kubernetes
-corresponden a la NIC/VLAN de PoP. La forma de fijar la dirección del
-nodo debe ser la soportada por la versión del charm `k8`; no copiar sin
-más ajustes de kubelet específicos de la instalación kubeadm.
+En cada una de las seis máquinas, comprobar:
 
-Comprobaciones desde cada clúster:
+```bash
+ip -br address
+ip route
+ip link
+```
 
-``` bash
+Desde cada clúster:
+
+```bash
 kubectl get nodes -o wide
 kubectl get pods -A -o wide
 ```
 
-Comprobar también desde el nodo que las rutas y direcciones de red
-corresponden al plan de MAAS. No modificar las interfaces de gestión ni
-las rutas de administración durante esta fase.
+Verificar que Kubernetes utiliza la NIC y la dirección de nodo correctas. No asumir que el nombre de interfaz será `enp0s8`; los nombres definitivos deben obtenerse de MAAS y del sistema operativo.
 
-## 8. WireGuard en cada PoP
+## 8: WireGuard en los controllers MAAS
 
-La topología de túneles no cambia respecto a GNS3.
+### 8.1. Diseño y alcance
 
-### 8.1. Bilbao
+WireGuard se instala exclusivamente en el controller de cada clúster:
 
--   Nodo Kubernetes: `10.200.0.1/30`.
--   Edge Bilbao: `10.200.0.2/30`.
--   Puerto UDP: `51820`.
--   Endpoint del nodo: dirección PoP del Edge Bilbao, puerto `51820`.
--   Endpoint del Edge: dirección PoP del nodo Bilbao, puerto `51820`.
+- Controller Bilbao: `wg0`, `10.200.0.1/30`.
+- Edge Bilbao: `wg0`, `10.200.0.2/30`.
+- Controller Donosti: `wg0`, `10.201.0.1/30`.
+- Edge Donosti: `wg0`, `10.201.0.2/30`.
 
-Los `AllowedIPs` deben incluir, además de la IP del peer del túnel, las
-direcciones necesarias para el tráfico de control y la VIP Anycast:
+Los workers no instalan WireGuard, no generan claves WireGuard y no se añaden como peers en los Edge.
 
--   En el nodo Kubernetes Bilbao: IP del Edge del túnel y dirección de
-    tránsito del Core que deba alcanzarse a través del túnel.
--   En Edge Bilbao: IP del nodo del túnel y VIP `198.51.100.3/32`.
+Se genera una clave privada nueva e independiente para cada controller MAAS. Las claves de los Edge pueden conservarse si las máquinas Edge no cambian. Las claves privadas que se expusieron durante las pruebas de laboratorio deben considerarse comprometidas y no reutilizarse.
 
-### 8.2. Donosti
+### 8.2. Instalar WireGuard y generar claves en cada controller
 
--   Nodo Kubernetes: `10.201.0.1/30`.
--   Edge Donosti: `10.201.0.2/30`.
--   Puerto UDP: `51820`.
--   Endpoint del nodo: dirección PoP del Edge Donosti, puerto `51820`.
--   Endpoint del Edge: dirección PoP del nodo Donosti, puerto `51820`.
+En el controller de cada PoP:
 
-Los `AllowedIPs` deben permitir el tráfico equivalente al de Bilbao,
-utilizando las direcciones de Donosti:
+```bash
+sudo apt update
+sudo apt install -y wireguard
+sudo install -d -m 700 /etc/wireguard
 
--   En el nodo Kubernetes Donosti: IP del Edge del túnel y dirección de
-    tránsito del Core que deba alcanzarse a través del túnel.
--   En Edge Donosti: IP del nodo del túnel y VIP `198.51.100.3/32`.
+sudo sh -c 'umask 077; wg genkey > /etc/wireguard/privatekey'
+sudo sh -c 'wg pubkey < /etc/wireguard/privatekey > /etc/wireguard/publickey'
 
-Crear claves independientes para cada extremo y PoP. No reutilizar
-claves privadas entre Bilbao y Donosti. Las claves privadas no deben
-incluirse en repositorios, manifiestos compartidos ni documentación.
+sudo cat /etc/wireguard/publickey
+```
 
-### 8.3. Persistencia y forwarding
+Registrar la clave pública en el Edge correspondiente. No copiar ni publicar la clave privada. No utilizar una misma clave en ambos controllers.
 
-La configuración debe sobrevivir a reinicios. Comprobar:
+### 8.3. Controller Bilbao
 
-``` bash
+Archivo `/etc/wireguard/wg0.conf` en el controller Bilbao:
+
+```ini
+[Interface]
+Address = 10.200.0.1/30
+ListenPort = 51820
+PrivateKey = <PRIVATE_KEY_CONTROLLER_BILBAO>
+
+[Peer]
+PublicKey = <PUBLIC_KEY_EDGE_BILBAO>
+Endpoint = 172.16.0.12:51820
+AllowedIPs = 10.200.0.2/32,172.16.1.1/32
+PersistentKeepalive = 25
+```
+
+`172.16.0.12` es el endpoint underlay del Edge Bilbao; `10.200.0.2` es su dirección WireGuard. La inclusión de `172.16.1.1/32` debe conservarse solo si se necesita alcanzar Core a través del túnel en el diseño final. No introducir prefijos adicionales en `AllowedIPs` sin definir qué tráfico debe circular por WireGuard.
+
+### 8.4. Peer en Edge Bilbao
+
+Actualizar únicamente el peer del antiguo nodo Kubernetes en Edge Bilbao:
+
+```ini
+[Peer]
+PublicKey = <PUBLIC_KEY_CONTROLLER_BILBAO>
+Endpoint = 172.16.0.11:51820
+AllowedIPs = 10.200.0.1/32
+PersistentKeepalive = 25
+```
+
+La ruta `198.51.100.3/32` no debe añadirse automáticamente a `AllowedIPs` del peer Edge si el diseño BGP y la tabla de routing ya determinan el next-hop y la interfaz de salida. En WireGuard, `AllowedIPs` también selecciona el peer de salida; debe reflejar las direcciones de destino que realmente se encaminan a ese peer, no sustituir la política BGP.
+
+### 8.5. Controller Donosti
+
+Archivo `/etc/wireguard/wg0.conf` en el controller Donosti:
+
+```ini
+[Interface]
+Address = 10.201.0.1/30
+ListenPort = 51820
+PrivateKey = <PRIVATE_KEY_CONTROLLER_DONOSTI>
+
+[Peer]
+PublicKey = <PUBLIC_KEY_EDGE_DONOSTI>
+Endpoint = 172.16.0.22:51820
+AllowedIPs = 10.201.0.2/32,172.16.2.1/32
+PersistentKeepalive = 25
+```
+
+La inclusión de `172.16.2.1/32` debe justificarse por las rutas requeridas en el diseño final, igual que en Bilbao.
+
+### 8.6. Peer en Edge Donosti
+
+Actualizar únicamente el peer del antiguo nodo Kubernetes en Edge Donosti:
+
+```ini
+[Peer]
+PublicKey = <PUBLIC_KEY_CONTROLLER_DONOSTI>
+Endpoint = 172.16.0.21:51820
+AllowedIPs = 10.201.0.1/32
+PersistentKeepalive = 25
+```
+
+No reemplazar el resto de la configuración `wg0.conf` de los Edge.
+
+### 8.7. Forwarding y encaminamiento
+
+El objetivo es que el tráfico que llega desde el Edge por el túnel al controller pueda alcanzar la VIP del Service y que Kubernetes/Cilium lo entregue al backend, incluso si el Pod está en un worker.
+
+Antes de habilitar forwarding o añadir rutas, determinar exactamente el camino de datos:
+
+1. La sesión BGP MetalLB–Edge debe establecerse usando el controller y su dirección `wg0`.
+2. El Edge debe tener como next-hop para la VIP la dirección WireGuard del controller.
+3. El controller debe recibir los paquetes destinados a la VIP y el dataplane del Service de Kubernetes/Cilium debe procesarlos.
+4. Si el backend está en un worker, Cilium debe proporcionar la conectividad inter-nodo y el camino de retorno.
+5. No se deben anunciar los Pod CIDR por WireGuard salvo que el diseño de routing lo requiera expresamente.
+6. No se debe añadir NAT para resolver problemas de reachability.
+
+En el controller, comprobar:
+
+```bash
+sysctl net.ipv4.ip_forward
+ip route
+ip rule
+ip route get 198.51.100.3
+```
+
+En el Edge, comprobar:
+
+```bash
+sysctl net.ipv4.ip_forward
+ip route
+ip route get 198.51.100.3
+```
+
+El forwarding IPv4 debe habilitarse donde el diseño de encaminamiento realmente requiera que la máquina reenvíe paquetes entre interfaces. No activar forwarding indiscriminadamente en todos los nodos.
+
+**Importante:** no copiar las rutas manuales de GNS3 (`192.168.1.0/24`, `enp0s8`, etc.) sin verificar las redes e interfaces reales de MAAS. La red de gestión del laboratorio no tiene por qué existir en el despliegue final. Tampoco se deben añadir rutas hacia el otro PoP.
+
+### 8.8. Activación y comprobación
+
+En cada controller:
+
+```bash
+sudo chmod 600 /etc/wireguard/wg0.conf
 sudo systemctl enable --now wg-quick@wg0
+sudo systemctl status wg-quick@wg0 --no-pager
 sudo wg show
-ip address show wg0
+ip -br address show wg0
 ip route
 ```
 
-En cada Edge debe estar habilitado el forwarding IPv4:
+Pruebas:
 
-``` bash
-sysctl net.ipv4.ip_forward
+```bash
+# Controller Bilbao
+ping -c 3 10.200.0.2
+
+# Controller Donosti
+ping -c 3 10.201.0.2
 ```
 
-El resultado esperado es `1`. Persistirlo mediante un fichero de
-`sysctl` adecuado y comprobarlo tras reiniciar.
+En cada Edge:
 
-No utilizar NAT para este diseño. El encaminamiento se basa en las rutas
-BGP y en las rutas de WireGuard.
-
-## 9. MetalLB gestionado por el charm k8
-
-En MAAS no se debe repetir la instalación manual de MetalLB realizada en
-GNS3. El charm `k8` es quien gestiona los componentes de red de
-Canonical Kubernetes, incluidos los componentes de LoadBalancer según la
-versión y configuración del charm.
-
-### 9.1. Confirmar el mecanismo soportado
-
-Antes de configurar:
-
-1.  Consultar `juju config k8`.
-2.  Consultar `juju show-charm k8` y las acciones disponibles.
-3.  Identificar cómo se configuran los peers BGP de MetalLB.
-4.  Identificar cómo se configuran los pools de direcciones y los
-    anuncios BGP.
-5.  Confirmar cómo se asigna el ASN local por clúster.
-6.  Confirmar cómo se garantiza que el speaker anuncia desde el nodo
-    correcto.
-
-No aplicar CRDs, manifiestos ni parches manuales a los CRDs de MetalLB
-si el charm gestiona esos recursos. En la maqueta GNS3 fue necesario un
-ajuste local del esquema de validación ASN de un CRD de MetalLB; ese
-parche no debe trasladarse automáticamente a MAAS. Primero hay que
-comprobar si la versión gestionada por el charm contiene el mismo
-problema y cuál es el procedimiento soportado para resolverlo.
-
-### 9.2. Parámetros lógicos esperados
-
-Aunque la forma de aplicarlos depende del charm, el resultado funcional
-debe ser equivalente a esta tabla:
-
-  Parámetro             Bilbao              Donosti
-  --------------------- ------------------- -------------------
-  ASN MetalLB           64512               64513
-  Peer BGP              `10.200.0.2`        `10.201.0.2`
-  ASN del peer          222                 333
-  Dirección local BGP   `10.200.0.1`        `10.201.0.1`
-  Pool VIP              `198.51.100.3/32`   `198.51.100.3/32`
-  Anuncio               BGP                 BGP
-
-La dirección local y la dirección del peer son las direcciones del túnel
-WireGuard, no las direcciones de tránsito físico.
-
-### 9.3. Evitar anuncios L2 duplicados
-
-En la maqueta GNS3 se utilizó inicialmente un `L2Advertisement` en
-Bilbao durante las pruebas. En la arquitectura final ambos PoPs
-comparten el medio físico, por lo que no se debe mantener un anuncio L2
-simultáneo de la misma VIP desde ambos clústeres.
-
-El objetivo final es que la VIP Anycast se anuncie mediante BGP a través
-de cada túnel. No habilitar un anuncio L2 para la VIP en Donosti.
-Retirar cualquier anuncio L2 residual de Bilbao únicamente cuando se
-haya validado el anuncio BGP y el tráfico de ambos PoPs.
-
-### 9.4. Etiqueta de exclusión del nodo
-
-En GNS3 fue necesario retirar del nodo la etiqueta:
-
-``` text
-node.kubernetes.io/exclude-from-external-load-balancers
+```bash
+sudo wg show
 ```
 
-porque impedía que MetalLB anunciase la VIP.
+Criterios: handshake reciente, contadores de transferencia que aumentan, conectividad bidireccional y endpoint underlay correcto.
 
-En MAAS/Juju hay que comprobar si el charm o Kubernetes asignan esa
-etiqueta y cómo debe gestionarse de forma compatible con Juju. No asumir
-que la etiqueta estará presente ni retirarla sin comprobar los logs del
-speaker y la política de gestión del charm.
+### 8.9. Persistencia con MAAS/Juju
 
-## 10. FRR en los routers
+WireGuard es configuración del sistema operativo de la máquina controller, no una segunda instalación de CNI ni un componente que deba desplegarse como Pod.
 
-Los routers FRR son los mismos de GNS3 y conservan sus ASNs y enlaces de
-tránsito:
+Gestionar la instalación y configuración mediante cloud-init/provisioning de MAAS o Ansible, con claves generadas individualmente en cada máquina. No asumir que una edición manual dentro de una unidad Juju es persistente. Verificar reinicios y operaciones normales de Juju.
+
+No introducir la clave privada en user-data compartido entre máquinas. Restringir permisos de `/etc/wireguard` y de `wg0.conf`.
+
+### 8.10. Consideración de disponibilidad
+
+Con este diseño, el controller es un punto único de fallo para el túnel WireGuard del PoP. Si falla el controller, el túnel de ese PoP cae aunque los workers sigan ejecutando Pods. La redundancia de gateway queda expresamente fuera de esta fase y podrá añadirse posteriormente.
+
+## 9: MetalLB gestionado por el charm `k8`
+
+Añadir a la sección 9.1 esta comprobación obligatoria:
+
+> Como solo el controller tiene WireGuard, hay que confirmar cómo puede el charm fijar el speaker BGP de MetalLB al controller o configurar una selección equivalente de nodos. No asumir que MetalLB establecerá automáticamente la sesión desde `10.200.0.1` o `10.201.0.1`. Si el speaker anuncia desde un worker sin WireGuard, la sesión BGP no podrá utilizar el túnel descrito. La solución debe estar soportada por la revisión exacta del charm y verificarse antes de dar por válida la arquitectura.
+
+En la tabla de parámetros lógicos de la sección 9.2, las direcciones quedan así:
+
+| Parámetro | Bilbao | Donosti |
+|---|---|---|
+| ASN MetalLB | 64512 | 64513 |
+| Peer BGP (Edge) | `10.200.0.2` | `10.201.0.2` |
+| ASN peer | 222 | 333 |
+| Dirección local BGP prevista | `10.200.0.1` | `10.201.0.1` |
+| Nodo previsto para speaker BGP | Controller | Controller |
+| Pool VIP | `198.51.100.3/32` | `198.51.100.3/32` |
+| Anuncio | BGP | BGP |
+
+La dirección local BGP y la selección del controller son objetivos de diseño pendientes de validar con el charm. No aplicar CRD ni parches manuales sin confirmar la interfaz soportada.
+
+## 10. FRR en los routers existentes
+
+Los routers conservan sus ASNs y enlaces de tránsito:
 
 -   Core: AS111.
 -   Edge Bilbao: AS222.
@@ -502,7 +582,7 @@ tránsito:
 
 Las sesiones eBGP Edge--Core se mantienen:
 
-  Vecino                  ASN local   ASN remoto
+  Sesión                  ASN local   ASN remoto
   --------------------- ----------- ------------
   Edge Bilbao → Core            222          111
   Edge Donosti → Core           333          111
@@ -517,641 +597,62 @@ WireGuard:
   Edge Bilbao ↔ MetalLB Bilbao             222        64512
   Edge Donosti ↔ MetalLB Donosti           333        64513
 
-Verificar en cada router:
+Los routers no se migran. Su configuración FRR validada se conserva.
+Solo se actualizan los peers WireGuard de los nuevos nodos Kubernetes y,
+si cambia la dirección underlay del nodo, sus endpoints.
+
+Comprobar en cada router:
 
 ``` bash
-sudo vtysh -c "show ip bgp summary"
+sudo vtysh -c "show bgp summary"
+sudo vtysh -c "show bgp ipv4 unicast"
 sudo vtysh -c "show ip route"
-sudo vtysh -c "show ip bgp"
 ```
-
-En el Core:
-
-``` bash
-sudo vtysh -c "show ip bgp summary"
-sudo vtysh -c "show ip bgp 198.51.100.3/32"
-```
-
-La configuración FRR de la maqueta ya está validada y no forma parte de
-la migración de Kubernetes, salvo los ajustes imprescindibles para que
-los peers WireGuard y los anuncios de los nuevos clústeres coincidan con
-las direcciones reales de MAAS.
-
-No cambiar las políticas de Local Preference hasta haber confirmado que
-Core recibe ambos caminos.
-
-## 11. Desplegar la aplicación de prueba
-
-La aplicación Flask Bench se desplegará en ambos clústeres. La imagen
-debe estar disponible en el registro accesible por los nodos de cada
-clúster. En GNS3 se importó manualmente en containerd; en MAAS se debe
-elegir un mecanismo de distribución de imágenes adecuado al entorno
-real, evitando depender de una imagen local no presente en todas las
-máquinas.
-
-Crear en cada clúster:
-
--   Namespace `flask-bench`.
--   Secret `flask-bench-secret`.
--   Deployment `flask-bench`.
--   Service `LoadBalancer` con VIP `198.51.100.3`.
--   HPA con los parámetros definidos para la aplicación.
-
-El manifiesto de la aplicación debe ser el mismo en ambos PoPs, salvo
-los valores que deban variar por entorno. El Service de cada clúster
-debe solicitar la misma VIP Anycast.
-
-Ejemplo de la parte esencial del Service:
-
-``` yaml
-apiVersion: v1
-kind: Service
-metadata:
-  name: flask-bench
-  namespace: flask-bench
-spec:
-  type: LoadBalancer
-  loadBalancerIP: 198.51.100.3
-  selector:
-    app: flask-bench
-  ports:
-    - name: http
-      protocol: TCP
-      port: 80
-      targetPort: 80
-```
-
-Aplicar y verificar por separado en cada contexto:
-
-``` bash
-kubectl get pods -n flask-bench -o wide
-kubectl get svc -n flask-bench
-kubectl get hpa -n flask-bench
-```
-
-La VIP debe aparecer asignada en ambos clústeres. Que ambos Services
-muestren la misma VIP es intencionado: es el comportamiento Anycast.
-
-## 12. Validación por etapas
-
-No avanzar a la siguiente etapa hasta que la anterior esté verificada.
-
-### Etapa A: Juju y Kubernetes
-
-En cada modelo:
-
-``` bash
-juju status --relations
-kubectl get nodes -o wide
-kubectl get pods -A
-```
-
-Criterios:
-
--   Aplicaciones Juju en estado esperado.
--   Nodos Kubernetes `Ready`.
--   Pods de sistema funcionando.
--   CNI operativo.
--   No hay errores persistentes de reconciliación.
-
-### Etapa B: WireGuard
-
-En cada nodo Kubernetes y su Edge:
-
-``` bash
-sudo wg show
-ping -c 3 <IP-WG-del-peer>
-```
-
-Criterios:
-
--   Handshake reciente.
--   Contadores de transferencia aumentan.
--   Conectividad bidireccional por el túnel.
--   Rutas necesarias instaladas.
--   Forwarding IPv4 activo en el Edge.
-
-### Etapa C: MetalLB
-
-En cada clúster:
-
-``` bash
-kubectl get svc -n flask-bench
-```
-
-Consultar el estado y los logs de MetalLB mediante los recursos y
-comandos disponibles en la instalación gestionada por el charm.
-Confirmar que el speaker establece la sesión con el Edge local y anuncia
-la VIP.
-
-### Etapa D: BGP en los Edge
-
-Edge Bilbao:
-
-``` bash
-sudo vtysh -c "show ip bgp summary"
-sudo vtysh -c "show ip bgp 198.51.100.3/32"
-```
-
-Edge Donosti:
-
-``` bash
-sudo vtysh -c "show ip bgp summary"
-sudo vtysh -c "show ip bgp 198.51.100.3/32"
-```
-
-Criterios:
-
--   Sesión con MetalLB local establecida.
--   Ruta `198.51.100.3/32` aprendida desde el ASN local de MetalLB.
--   Sesión Edge--Core establecida.
-
-### Etapa E: BGP en Core
 
 En Core:
 
 ``` bash
-sudo vtysh -c "show ip bgp summary"
-sudo vtysh -c "show ip bgp 198.51.100.3/32"
+sudo vtysh -c "show bgp ipv4 unicast 198.51.100.3/32"
+sudo vtysh -c "show ip route 198.51.100.3/32"
 ```
 
-Criterio final:
+No cambiar las políticas Local Preference hasta confirmar que Core
+recibe ambos caminos.
 
--   Core conoce dos caminos para `198.51.100.3/32`.
--   Un camino procede de Edge Bilbao, AS222.
--   El otro procede de Edge Donosti, AS333.
+## 11. Desplegar la aplicación de prueba
 
-La tabla BGP puede mostrar un único camino como mejor ruta aunque
-existan dos caminos disponibles. Comprobar el número de paths
-disponibles y sus next-hops, no limitarse a mirar la ruta instalada en
-la tabla de encaminamiento.
-
-### Etapa F: Tráfico
-
-Desde Core, comprobar la ruta seleccionada:
-
-``` bash
-ip route get 198.51.100.3
-```
-
-Y probar el servicio:
-
-``` bash
-curl -v http://198.51.100.3/
-```
-
-Comprobar que el tráfico llega al PoP seleccionado y que el retorno
-funciona. Para probar el camino alternativo, se puede realizar una
-prueba controlada retirando temporalmente el anuncio preferido o
-cambiando la política BGP, con una ventana de mantenimiento y un
-procedimiento de reversión.
-
-No declarar validado el failover únicamente porque la segunda ruta
-aparece en BGP: hay que comprobar también el plano de datos.
-
-## 13. Política de preferencia BGP
-
-Una vez que Core recibe ambos caminos, se puede establecer una
-preferencia estática inicial mediante Local Preference en Core.
-
-Política inicial propuesta:
-
-  PoP         Local Preference
-  --------- ------------------
-  Bilbao                   200
-  Donosti                  100
-
-La Local Preference se aplica dentro del AS y se configura inbound en
-Core para las rutas recibidas de los Edge. No se propaga por eBGP a los
-Edge.
-
-Antes de aplicarla:
-
-1.  Guardar la configuración FRR actual.
-2.  Confirmar que ambos caminos están presentes.
-3.  Aplicar una route-map que permita el prefijo y asigne la Local
-    Preference correspondiente.
-4.  Realizar el soft reset inbound de los vecinos si procede.
-5.  Verificar el best path y la ruta instalada.
-6.  Probar conectividad y retorno.
-
-La configuración exacta debe integrarse con las route-maps existentes.
-No sustituir una política `LAB-PERMIT` por una route-map que no permita
-explícitamente las rutas esperadas.
-
-## 14. Persistencia, operación y seguridad
-
--   Las claves privadas WireGuard deben almacenarse con permisos
-    restrictivos y fuera del repositorio.
--   Las configuraciones FRR deben guardarse de forma persistente y
-    respaldarse antes de cambios.
--   Los cambios de red de las máquinas MAAS deben realizarse mediante el
-    mecanismo de gestión previsto, evitando que una modificación manual
-    sea sobrescrita por MAAS/Juju.
--   No utilizar NAT para resolver problemas de reachability.
--   Mantener separados los CIDR de Pods, servicios, gestión, underlay,
-    tránsito y WireGuard.
--   No solapar los CIDR de Pods entre clústeres si se requiere
-    intercambiar rutas entre ellos en fases posteriores. En la maqueta
-    se usaron `192.168.0.0/16` para Bilbao y `192.169.0.0/16` para
-    Donosti.
--   Restringir BGP TCP/179 a los vecinos previstos.
--   Restringir WireGuard UDP/51820 a los endpoints previstos.
--   Permitir únicamente el tráfico de aplicación y de control requerido.
--   Documentar cada cambio de Juju, FRR, WireGuard y políticas de
-    firewall.
-
-## 15. Plan de reversión
-
-La migración debe realizarse por PoP y con una forma de volver al estado
-anterior.
-
-Antes de intervenir:
-
--   Exportar o respaldar la configuración FRR de Core y Edge.
--   Respaldar la configuración WireGuard sin exponer claves privadas.
--   Guardar `juju status --relations`, configuración de charms y
-    asignaciones MAAS.
--   Registrar los manifiestos y parámetros de la aplicación.
--   Registrar el estado BGP y las rutas activas.
-
-Si un PoP no supera las validaciones:
-
-1.  No retirar la ruta funcional del otro PoP.
-2.  Retirar o desactivar el anuncio del PoP que falla mediante el
-    mecanismo soportado por el charm/MetalLB.
-3.  Verificar que Core conserva el camino del PoP sano.
-4.  Restaurar la configuración previa de FRR/WireGuard si se modificó.
-5.  Corregir el problema antes de volver a anunciar la VIP.
-
-No ejecutar `juju destroy-model`, `kubeadm reset` ni borrar recursos de
-red como medida de recuperación rutinaria.
-
-## 16. Fase posterior: orquestador Python
-
-La integración del orquestador queda fuera del alcance de esta
-migración.
-
-En una fase posterior, el orquestador:
-
-1.  Recogerá métricas de CPU de ambos clústeres.
-2.  Aplicará umbrales y ventanas de muestras consecutivas.
-3.  Decidirá si conviene cambiar la preferencia de un PoP.
-4.  Invocará una API de control de red en Core.
-5.  La API validará la operación y actualizará la política FRR de Local
-    Preference.
-6.  Se verificará el nuevo best path y el tráfico.
-
-El orquestador no debe ejecutar comandos FRR arbitrarios ni gestionar
-directamente las sesiones BGP. La API de Core debe exponer operaciones
-limitadas y validadas, registrar auditoría y disponer de una opción de
-reversión.
-
-## 17. Criterios de aceptación
-
-La migración se considera completada cuando:
-
--   [ ] Los dos modelos Juju están operativos e independientes.
--   [ ] Los clústeres Canonical Kubernetes están `Ready`.
--   [ ] La red de nodos utiliza las interfaces y direcciones correctas
-    de MAAS.
--   [ ] WireGuard está activo y persistente entre cada clúster y su
-    Edge.
--   [ ] FRR mantiene las sesiones eBGP con Core.
--   [ ] MetalLB, gestionado por el charm `k8`, establece BGP con el Edge
-    local.
--   [ ] Ambos clústeres asignan la VIP `198.51.100.3`.
--   [ ] Core aprende dos caminos para `198.51.100.3/32`.
--   [ ] La política estática de preferencia funciona.
--   [ ] El servicio responde desde Core por el camino seleccionado.
--   [ ] Se ha probado el failover al PoP alternativo.
--   [ ] No se ha introducido NAT ni conectividad directa no deseada
-    entre los clústeres.
--   [ ] Las configuraciones y claves se gestionan de forma persistente y
-    segura.
-
-------------------------------------------------------------------------
-
-**Fin de la guía.** La parte que requiere confirmación específica antes
-de ejecutar es la configuración de MetalLB a través de la versión exacta
-del charm `k8` desplegada en Juju. El resto de la arquitectura de
-routers, ASN, tránsito, WireGuard y VIP conserva el diseño validado en
+La aplicación Flask Bench se despliega en ambos clústeres. La imagen
+debe estar disponible en un registro accesible por todos los nodos. No
+depender de una imagen local importada en containerd durante la maqueta
 GNS3.
 
-## 8.4. Migración de WireGuard desde GNS3 a MAAS/Juju
+Crear en cada clúster:
 
-La arquitectura del túnel se conserva: WireGuard seguirá ejecutándose en
-cada nodo Kubernetes y en su Edge correspondiente. No se crea un túnel
-entre Bilbao y Donosti.
+-   Namespace `flask-bench`.
+-   Secret `flask-bench-secret`, si la aplicación lo necesita.
+-   Deployment `flask-bench`.
+-   Service `LoadBalancer` con VIP `198.51.100.3`.
+-   HPA con los parámetros definidos.
 
-Al sustituir los nodos kubeadm por máquinas gestionadas por MAAS/Juju,
-hay que revisar los parámetros de los peers. Si se conservan las
-direcciones underlay y las direcciones de túnel, no es necesario
-rediseñar WireGuard.
+Los manifiestos de aplicación sí se pueden aplicar con `kubectl`. Esto
+no equivale a instalar o administrar manualmente Cilium o MetalLB.
 
-### Qué se conserva y qué se actualiza
+### 11.1. Namespace
 
-  -----------------------------------------------------------------------
-  Elemento                            Acción
-  ----------------------------------- -----------------------------------
-  Clave privada del nodo Kubernetes   No reutilizar; generar una nueva
-  de GNS3                             para el nodo MAAS
+Archivo `namespace.yaml`:
 
-  Clave pública del nuevo nodo        Registrar en el peer del Edge
-  Kubernetes                          correspondiente
-
-  Claves del Edge                     Se conservan si el Edge no se
-                                      sustituye
-
-  Direcciones WG `10.200.0.1/30` y    Se pueden conservar si no hay
-  `10.201.0.1/30`                     solapamientos
-
-  Direcciones WG de los Edge `.2`     Se conservan
-
-  Puerto UDP `51820`                  Se conserva si la política de red
-                                      lo permite
-
-  Endpoint underlay del nodo          Actualizar si cambia la dirección
-                                      IP del nodo MAAS
-
-  `AllowedIPs`                        Revisar y conservar las redes/hosts
-                                      necesarios
-
-  Rutas del túnel                     Verificar que se instalan de forma
-                                      persistente
-  -----------------------------------------------------------------------
-
-Generar una pareja de claves nueva en cada nodo Kubernetes MAAS. No
-copiar la clave privada del nodo GNS3 ni reutilizar una misma clave
-entre Bilbao y Donosti.
-
-### Ejemplo de configuración para Bilbao
-
-En el nodo Kubernetes de Bilbao, la configuración lógica será:
-
-``` ini
-[Interface]
-Address = 10.200.0.1/30
-ListenPort = 51820
-PrivateKey = <NUEVA_CLAVE_PRIVADA_K8S_BILBAO>
-
-[Peer]
-PublicKey = <CLAVE_PUBLICA_EDGE_BILBAO>
-Endpoint = <IP_UNDERLAY_EDGE_BILBAO>:51820
-AllowedIPs = 10.200.0.2/32,172.16.1.1/32
-PersistentKeepalive = 25
-```
-
-En Edge Bilbao, actualizar el peer del nodo Kubernetes:
-
-``` ini
-[Peer]
-PublicKey = <NUEVA_CLAVE_PUBLICA_K8S_BILBAO>
-Endpoint = <IP_UNDERLAY_K8S_BILBAO>:51820
-AllowedIPs = 10.200.0.1/32,198.51.100.3/32
-PersistentKeepalive = 25
-```
-
-Las direcciones de endpoint deben ser las direcciones underlay reales de
-MAAS. No se debe sustituir una dirección de endpoint por una dirección
-WireGuard: el endpoint transporta UDP sobre la red underlay.
-
-### Ejemplo de configuración para Donosti
-
-En el nodo Kubernetes de Donosti:
-
-``` ini
-[Interface]
-Address = 10.201.0.1/30
-ListenPort = 51820
-PrivateKey = <NUEVA_CLAVE_PRIVADA_K8S_DONOSTI>
-
-[Peer]
-PublicKey = <CLAVE_PUBLICA_EDGE_DONOSTI>
-Endpoint = <IP_UNDERLAY_EDGE_DONOSTI>:51820
-AllowedIPs = 10.201.0.2/32,172.16.2.1/32
-PersistentKeepalive = 25
-```
-
-En Edge Donosti:
-
-``` ini
-[Peer]
-PublicKey = <NUEVA_CLAVE_PUBLICA_K8S_DONOSTI>
-Endpoint = <IP_UNDERLAY_K8S_DONOSTI>:51820
-AllowedIPs = 10.201.0.1/32,198.51.100.3/32
-PersistentKeepalive = 25
-```
-
-### Orden recomendado de migración
-
-Realizar la migración de un PoP cada vez para mantener el otro como
-camino de servicio:
-
-1.  Desplegar y validar el clúster Canonical Kubernetes del PoP en
-    MAAS/Juju.
-2.  Instalar WireGuard en el nodo Kubernetes mediante un mecanismo
-    persistente y compatible con la gestión de la máquina.
-3.  Generar una nueva pareja de claves en el nodo MAAS.
-4.  Añadir la nueva clave pública al peer correspondiente del Edge.
-5.  Actualizar el endpoint del peer del Edge si ha cambiado la IP
-    underlay del nodo.
-6.  Configurar la interfaz WG del nodo con la dirección de túnel que se
-    haya decidido conservar.
-7.  Revisar `AllowedIPs`, rutas y forwarding.
-8.  Activar el túnel y comprobar handshake y conectividad en ambos
-    sentidos.
-9.  Comprobar la sesión BGP MetalLB--Edge y el anuncio de la VIP.
-10. Solo después de validar el nuevo camino, retirar el peer antiguo de
-    GNS3 si ya no se necesita.
-
-### Persistencia y gestión con Juju
-
-La configuración de WireGuard debe sobrevivir a reinicios y a las
-operaciones de mantenimiento de las máquinas. Antes de decidir cómo
-desplegarlo, comprobar cómo se administran las unidades y el sistema
-operativo en la versión concreta del charm `k8`.
-
-No asumir que una modificación manual en el sistema de archivos de una
-unidad gestionada por Juju constituye una configuración declarativa
-persistente. Elegir un mecanismo soportado para instalar el paquete,
-distribuir las claves y mantener `/etc/wireguard/wg0.conf`, por ejemplo
-mediante la automatización de configuración de máquinas que se utilice
-en el entorno. Proteger las claves privadas con permisos restrictivos y
-no almacenarlas en el repositorio de la guía.
-
-Después de configurar cada extremo:
-
-``` bash
-sudo systemctl enable --now wg-quick@wg0
-sudo wg show
-ip address show wg0
-ip route
-```
-
-Comprobar que el handshake es reciente, que los contadores de
-transferencia aumentan y que las rutas hacia el Core y la VIP utilizan
-el túnel según el diseño. Si se cambia `AllowedIPs` en caliente con
-`wg set`, recordar que ese cambio no actualiza necesariamente las rutas
-del sistema ni la configuración persistente; reflejarlo también en
-`wg0.conf` y validar el resultado tras reiniciar.
-
-**Conclusión:** si se mantienen los Edge, las direcciones de túnel y el
-direccionamiento underlay, la migración no requiere rediseñar WireGuard.
-Lo habitual será generar nuevas claves para los nuevos nodos Kubernetes,
-registrar sus claves públicas en los Edge y actualizar los endpoints
-cuando cambien las IP underlay. Las claves de los Edge y sus direcciones
-de túnel pueden permanecer iguales.
-
-
----
-
-# Anexo: comandos operativos desde Juju y Kubernetes
-
-Este anexo reúne los comandos que se ejecutan desde el equipo administrador (donde está configurado Juju y `kubectl`) para inspeccionar los modelos, comprobar los clústeres y desplegar la carga `flask-bench`. Los comandos están separados por PoP para evitar aplicar recursos en el contexto equivocado.
-
-> **Importante sobre Canonical Kubernetes (`k8`):** la configuración de Cilium y MetalLB la gestiona el charm. No se deben instalar otra vez MetalLB/Cilium ni aplicar directamente CRD de MetalLB con `kubectl apply`. Primero se inspecciona la versión del charm y sus opciones. Los comandos de descubrimiento de este anexo son seguros; los parámetros concretos de BGP deben configurarse únicamente mediante la interfaz que exponga la versión instalada del charm.
-
-## A. Comprobar Juju y los modelos
-
-Ejecutar desde el equipo administrador:
-
-```bash
-juju version
-juju controllers
-juju clouds
-juju models
-```
-
-Seleccionar y revisar Bilbao:
-
-```bash
-juju switch pop-bilbo
-juju status --relations
-juju show-model
-juju config k8
-juju show-charm k8
-juju actions k8
-```
-
-Revisar Donosti:
-
-```bash
-juju switch pop-donosti
-juju status --relations
-juju show-model
-juju config k8
-juju show-charm k8
-juju actions k8
-```
-
-Guardar las salidas de `juju show-charm k8`, `juju config k8` y `juju actions k8` de ambos modelos. Son la referencia para confirmar qué opciones y acciones admite realmente la revisión del charm desplegada. No copiar opciones de otra versión del charm sin verificarlas.
-
-Para volver a un modelo concreto en cualquier momento:
-
-```bash
-juju switch pop-bilbo
-# o
-juju switch pop-donosti
-```
-
-## B. Verificar las unidades y obtener acceso a cada Kubernetes
-
-En cada modelo:
-
-```bash
-juju status
-juju machines
-juju show-unit k8/0
-```
-
-Comprobar las unidades worker si existen:
-
-```bash
-juju show-unit k8-worker/0
-```
-
-Los nombres de unidad deben coincidir con los que muestre `juju status`; si hay más de una unidad, adaptar el índice.
-
-Obtener los kubeconfig desde la integración/acción documentada por la versión instalada del charm `k8`. No asumir que una ruta local concreta es universal. Una vez descargados, configurar contextos explícitos. Ejemplo si se guardan en estas rutas:
-
-```bash
-export KUBECONFIG="$HOME/.kube/config:$HOME/.kube/donosti-config"
-kubectl config get-contexts
-kubectl config view --minify
-```
-
-Identificar el contexto correcto de cada clúster y asignar alias locales:
-
-```bash
-kubectl config get-contexts
-kubectl config rename-context <contexto-bilbao> bilbao
-kubectl config rename-context <contexto-donosti> donosti
-```
-
-Verificar ambos clústeres antes de aplicar nada:
-
-```bash
-kubectl --context bilbao get nodes -o wide
-kubectl --context donosti get nodes -o wide
-kubectl --context bilbao get pods -A
-kubectl --context donosti get pods -A
-```
-
-En adelante, todos los comandos `kubectl` llevan `--context` explícito.
-
-## C. Inspección de red y servicios del charm
-
-En cada modelo, comprobar primero el estado del charm:
-
-```bash
-juju switch pop-bilbo
-juju status
-juju config k8
-juju show-charm k8
-```
-
-```bash
-juju switch pop-donosti
-juju status
-juju config k8
-juju show-charm k8
-```
-
-Desde el equipo administrador, comprobar los recursos Kubernetes que el charm ya haya creado:
-
-```bash
-kubectl --context bilbao get pods -A -o wide
-kubectl --context bilbao get crd | grep -i metallb
-kubectl --context bilbao get ipaddresspools,bgpadvertisements,bgppeers -A
-kubectl --context donosti get pods -A -o wide
-kubectl --context donosti get crd | grep -i metallb
-kubectl --context donosti get ipaddresspools,bgpadvertisements,bgppeers -A
-```
-
-Si los tipos de recursos de MetalLB no están instalados, los comandos `get` pueden devolver un error de tipo desconocido; eso no autoriza a instalar CRD manualmente. Consultar la documentación y las opciones de la revisión del charm.
-
-## D. Preparar los manifiestos de la aplicación
-
-Crear un directorio de trabajo:
-
-```bash
-mkdir -p ~/maas-juju-lab/manifests
-cd ~/maas-juju-lab
-```
-
-Crear `manifests/namespace.yaml`:
-
-```yaml
+``` yaml
 apiVersion: v1
 kind: Namespace
 metadata:
   name: flask-bench
 ```
 
-Crear `manifests/deployment.yaml`:
+### 11.2. Deployment
 
-```yaml
+Archivo `deployment.yaml`:
+
+``` yaml
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -1169,7 +670,7 @@ spec:
     spec:
       containers:
         - name: flask-bench
-          image: docker.io/library/flask-bench:1.0
+          image: <REGISTRY>/flask-bench:1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -1187,16 +688,19 @@ spec:
               memory: 512Mi
 ```
 
-Crear `manifests/service.yaml`:
+Sustituir `<REGISTRY>` por el registro real. Si la aplicación no
+necesita secretos, retirar `envFrom.secretRef`.
 
-```yaml
+### 11.3. Service Bilbao
+
+Archivo `service-bilbao.yaml`:
+
+``` yaml
 apiVersion: v1
 kind: Service
 metadata:
   name: flask-bench
   namespace: flask-bench
-  annotations:
-    metallb.io/address-pool: bilbao-pool
 spec:
   type: LoadBalancer
   loadBalancerIP: 198.51.100.3
@@ -1204,16 +708,43 @@ spec:
     app: flask-bench
   ports:
     - name: http
+      protocol: TCP
       port: 80
       targetPort: http
-      protocol: TCP
 ```
 
-Para el manifiesto de Donosti, utilizar el mismo contenido pero cambiar la anotación del pool a `donosti-pool`. La VIP se mantiene intencionadamente igual (`198.51.100.3`) en ambos PoPs porque el diseño es Anycast.
+### 11.4. Service Donosti
 
-Crear `manifests/hpa.yaml`:
+Archivo `service-donosti.yaml`:
 
-```yaml
+``` yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: flask-bench
+  namespace: flask-bench
+spec:
+  type: LoadBalancer
+  loadBalancerIP: 198.51.100.3
+  selector:
+    app: flask-bench
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: http
+```
+
+Ambos Services solicitan intencionadamente la misma VIP. La asociación
+de cada Service a su pool local debe configurarse mediante el mecanismo
+de MetalLB soportado por el charm. No añadir anotaciones de pool hasta
+confirmar el nombre y mecanismo reales.
+
+### 11.5. HPA
+
+Archivo `hpa.yaml`:
+
+``` yaml
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
@@ -1235,159 +766,449 @@ spec:
           averageUtilization: 70
 ```
 
-La imagen debe estar disponible para los nodos Kubernetes de MAAS. Si se usa un registro privado, configurar `imagePullSecrets` y las credenciales correspondientes. `IfNotPresent` no sustituye la publicación de la imagen en un registro accesible.
+La disponibilidad de métricas debe comprobarse mediante el mecanismo
+compatible con Canonical Kubernetes. No instalar automáticamente el
+Metrics Server de la maqueta kubeadm.
 
-## E. Crear el Secret sin guardar credenciales en YAML
+### 11.6. Crear el Secret
 
-No incluir valores reales del Secret en el repositorio ni en este documento. Crear el Secret directamente en cada clúster. Sustituir los valores de ejemplo por los nombres de claves y valores que espere la aplicación:
+No incluir valores reales del Secret en el repositorio ni en esta guía.
+Crear el Secret después del namespace, por separado en cada clúster:
 
-```bash
-kubectl --context bilbao -n flask-bench create secret generic flask-bench-secret \
+``` bash
+kubectl --kubeconfig ~/.kube/config -n flask-bench create secret generic flask-bench-secret \
   --from-literal=<CLAVE_1>='<VALOR_1>' \
   --from-literal=<CLAVE_2>='<VALOR_2>'
 ```
 
-```bash
-kubectl --context donosti -n flask-bench create secret generic flask-bench-secret \
+``` bash
+kubectl --kubeconfig ~/.kube/donosti-config -n flask-bench create secret generic flask-bench-secret \
   --from-literal=<CLAVE_1>='<VALOR_1>' \
   --from-literal=<CLAVE_2>='<VALOR_2>'
 ```
 
-Los marcadores `<CLAVE_n>` y `<VALOR_n>` deben reemplazarse por las variables que realmente consuma `flask-bench`; no son valores literales para ejecutar. Si la aplicación no necesita variables secretas, eliminar `envFrom.secretRef` del Deployment y omitir la creación del Secret.
+Los marcadores deben sustituirse por las variables que realmente consuma
+la aplicación. Si no necesita secretos, omitir la creación y retirar
+`envFrom.secretRef`.
 
-## F. Aplicar los manifiestos en Bilbao y Donosti
+### 11.7. Aplicar los manifiestos
 
-Primero crear el namespace en ambos clústeres:
+Desde el equipo administrador:
 
-```bash
-kubectl --context bilbao apply -f manifests/namespace.yaml
-kubectl --context donosti apply -f manifests/namespace.yaml
+``` bash
+mkdir -p ~/maas-juju-lab/manifests
+cd ~/maas-juju-lab
 ```
 
-Crear el Secret después del namespace, siguiendo la sección E. Aplicar Deployment, Service y HPA en Bilbao:
-
-```bash
-kubectl --context bilbao apply -f manifests/deployment.yaml
-kubectl --context bilbao apply -f manifests/service-bilbao.yaml
-kubectl --context bilbao apply -f manifests/hpa.yaml
-```
-
-Aplicar los recursos equivalentes en Donosti:
-
-```bash
-kubectl --context donosti apply -f manifests/deployment.yaml
-kubectl --context donosti apply -f manifests/service-donosti.yaml
-kubectl --context donosti apply -f manifests/hpa.yaml
-```
-
-Para materializar los dos Services separados, guardar dos copias de `service.yaml` como `manifests/service-bilbao.yaml` y `manifests/service-donosti.yaml`, cambiando únicamente el nombre del pool en la anotación. No aplicar el Service genérico además de esas dos copias.
-
-## G. Validar Deployment, Service, HPA y métricas
+Guardar los YAML anteriores en `manifests/`.
 
 Bilbao:
 
-```bash
-kubectl --context bilbao -n flask-bench get deploy,pods,svc,hpa -o wide
-kubectl --context bilbao -n flask-bench describe svc flask-bench
-kubectl --context bilbao -n flask-bench describe hpa flask-bench
-kubectl --context bilbao top nodes
-kubectl --context bilbao top pods -n flask-bench
+``` bash
+kubectl --kubeconfig ~/.kube/config apply -f manifests/namespace.yaml
+# Crear el Secret si procede.
+kubectl --kubeconfig ~/.kube/config apply -f manifests/deployment.yaml
+kubectl --kubeconfig ~/.kube/config apply -f manifests/service-bilbao.yaml
+kubectl --kubeconfig ~/.kube/config apply -f manifests/hpa.yaml
 ```
 
 Donosti:
 
-```bash
-kubectl --context donosti -n flask-bench get deploy,pods,svc,hpa -o wide
-kubectl --context donosti -n flask-bench describe svc flask-bench
-kubectl --context donosti -n flask-bench describe hpa flask-bench
-kubectl --context donosti top nodes
-kubectl --context donosti top pods -n flask-bench
+``` bash
+kubectl --kubeconfig ~/.kube/donosti-config apply -f manifests/namespace.yaml
+# Crear el Secret si procede.
+kubectl --kubeconfig ~/.kube/donosti-config apply -f manifests/deployment.yaml
+kubectl --kubeconfig ~/.kube/donosti-config apply -f manifests/service-donosti.yaml
+kubectl --kubeconfig ~/.kube/donosti-config apply -f manifests/hpa.yaml
 ```
 
-Si `kubectl top` no funciona o el HPA muestra `unknown` en las métricas, no dar por validado el escalado. Comprobar la integración de métricas que ofrece la versión desplegada de Canonical Kubernetes y habilitarla mediante el mecanismo soportado por el charm. No instalar automáticamente el manifiesto de Metrics Server utilizado en el laboratorio kubeadm.
+Comprobar en ambos:
 
-## H. WireGuard: comprobaciones desde las máquinas
-
-WireGuard se configura en el nodo Kubernetes y en su Edge correspondiente. La persistencia debe resolverse mediante el mecanismo de configuración de máquinas elegido para MAAS/Juju (por ejemplo, automatización de provisioning/configuración aprobada en el entorno). No considerar una edición manual dentro de una unidad Juju como persistente hasta haber probado que sobrevive a reinicios y reconciliaciones.
-
-En cada extremo, una vez configurado:
-
-```bash
-sudo wg show
-ip -br address show wg0
-ip route
+``` bash
+kubectl --kubeconfig ~/.kube/config -n flask-bench get deploy,pods,svc,hpa -o wide
+kubectl --kubeconfig ~/.kube/donosti-config -n flask-bench get deploy,pods,svc,hpa -o wide
 ```
 
-Comprobar el handshake y el tráfico hacia el peer del túnel:
+## 12: Validación por etapas
+
+En la Etapa A, comprobar tres nodos por clúster:
 
 ```bash
-ping -c 3 10.200.0.2   # desde el nodo de Bilbao
-ping -c 3 10.201.0.2   # desde el nodo de Donosti
+kubectl get nodes -o wide
 ```
 
-Los comandos `ping` deben ejecutarse desde el extremo que corresponda y usando las direcciones del túnel de ese PoP. En Edge, comprobar además el reenvío IPv4:
+Criterio: un controller y dos workers `Ready` en cada PoP.
 
-```bash
-sysctl net.ipv4.ip_forward
+En la Etapa C, ejecutar `wg show` únicamente en los controllers y Edge. No esperar interfaces `wg0` en los workers.
+
+Añadir una validación de dataplane después de la Etapa D:
+
+1. Confirmar que el speaker BGP está en el controller.
+2. Confirmar que la sesión BGP se establece desde la dirección WireGuard del controller.
+3. Confirmar que Core aprende la VIP a través del Edge correspondiente.
+4. Colocar una réplica de `flask-bench` en un worker y probar el acceso a la VIP desde Core.
+5. Repetir la prueba con las réplicas distribuidas entre los workers.
+6. Confirmar que el retorno funciona y que no se ha introducido NAT.
+
+No considerar suficiente una prueba de ping entre las dos IP WireGuard: también hay que probar el tráfico real hacia el Service LoadBalancer y hacia Pods alojados en workers.
+
+## 13. Política de preferencia BGP
+
+La política inicial validada en Core es:
+
+  PoP         Local Preference
+  --------- ------------------
+  Bilbao                   200
+  Donosti                  100
+
+La Local Preference se aplica inbound en Core a las rutas recibidas de
+los Edge. Es un atributo interno del AS y no se propaga por eBGP a los
+Edge.
+
+Antes de modificarla:
+
+1.  Guardar la configuración FRR actual.
+2.  Confirmar que ambos caminos están presentes.
+3.  Aplicar o conservar las route-maps que permiten el prefijo y asignan
+    la preferencia.
+4.  Realizar soft reset inbound si procede.
+5.  Verificar best path y ruta instalada.
+6.  Probar conectividad y retorno.
+
+La configuración exacta debe integrarse con las route-maps existentes.
+No sustituir una política `LAB-PERMIT` por una route-map que no permita
+explícitamente las rutas esperadas.
+
+No se modifica la preferencia durante la migración salvo que sea
+necesario para restaurar el estado validado.
+
+## 14. Persistencia, operación y seguridad
+
+-   Las claves privadas WireGuard se generan en cada nodo y se almacenan
+    con permisos restrictivos.
+-   Las claves privadas no se incluyen en repositorios, manifiestos ni
+    documentación.
+-   Las configuraciones FRR de los routers se respaldan antes de
+    cualquier cambio.
+-   Los cambios de red de las máquinas MAAS se realizan mediante el
+    mecanismo de gestión previsto.
+-   WireGuard debe sobrevivir a reinicios y a operaciones normales de
+    mantenimiento.
+-   No utilizar NAT para resolver problemas de reachability.
+-   Mantener separados los CIDR de Pods, servicios, gestión, underlay,
+    tránsito y WireGuard.
+-   No solapar los CIDR de Pods entre clústeres si se requiere
+    intercambiar rutas entre ellos en fases posteriores.
+-   Restringir BGP TCP/179 a los vecinos previstos.
+-   Restringir WireGuard UDP/51820 a los endpoints previstos.
+-   Permitir únicamente el tráfico de aplicación y control requerido.
+-   Documentar cada cambio de Juju, FRR, WireGuard y firewall.
+-   No asumir que una modificación manual dentro de una unidad Juju es
+    persistente.
+
+## 15. Plan de reversión
+
+Antes de intervenir:
+
+-   Respaldar la configuración FRR de Core y Edge.
+-   Respaldar la configuración WireGuard sin exponer claves privadas.
+-   Guardar `juju status --relations`, configuración de charms y
+    asignaciones MAAS.
+-   Registrar manifiestos y parámetros de la aplicación.
+-   Registrar estado BGP y rutas activas.
+-   Mantener disponible el PoP que todavía no se haya migrado.
+
+Si un PoP no supera las validaciones:
+
+1.  No retirar la ruta funcional del otro PoP.
+2.  Retirar o desactivar el anuncio del PoP que falla mediante el
+    mecanismo soportado por el charm/MetalLB.
+3.  Verificar que Core conserva el camino del PoP sano.
+4.  Restaurar la configuración WireGuard/FRR que se haya modificado.
+5.  Corregir el problema antes de volver a anunciar la VIP.
+
+No ejecutar `juju destroy-model`, `kubeadm reset` ni borrar recursos de
+red como medida de recuperación rutinaria.
+
+No destruir los antiguos nodos Kubernetes hasta que ambos nuevos
+clústeres y el failover hayan superado las pruebas.
+
+## 16. Fase posterior: orquestador Python
+
+La integración del orquestador queda fuera del alcance de esta
+migración.
+
+En una fase posterior, el orquestador:
+
+1.  Recogerá estado y métricas de ambos clústeres mediante sus API
+    Kubernetes.
+2.  Consultará el estado de WireGuard, BGP y routing mediante API REST
+    de los routers.
+3.  Aplicará umbrales y ventanas de muestras consecutivas.
+4.  Decidirá si un PoP es elegible.
+5.  En una fase posterior, podrá solicitar un cambio de preferencia a
+    una API de control de Core.
+6.  La API validará la operación, actualizará la política FRR y
+    registrará auditoría.
+7.  Se verificará el nuevo best path y el tráfico.
+
+El orquestador no debe ejecutar comandos FRR arbitrarios ni gestionar
+directamente las sesiones BGP. La API de control de Core debe exponer
+operaciones limitadas, autenticadas y auditadas, con mecanismo de
+reversión.
+
+## 17. Criterios de aceptación
+
+-   [ ] Los modelos Juju `pop-bilbo` y `pop-donosti` están operativos e
+    independientes.
+-   [ ] Los clústeres Canonical Kubernetes están `Ready`.
+-   [ ] Solo se han migrado los clústeres Kubernetes.
+-   [ ] Core, Edge Bilbao y Edge Donosti permanecen en sus máquinas
+    originales.
+-   [ ] ASN y redes de tránsito se mantienen.
+-   [ ] Los nodos utilizan las interfaces y direcciones correctas de
+    MAAS.
+-   [ ] WireGuard está activo y persistente entre cada nodo Kubernetes y
+    su Edge.
+-   [ ] Las claves de los nuevos nodos son nuevas e independientes.
+-   [ ] Los Edge reconocen las nuevas claves públicas.
+-   [ ] FRR mantiene las sesiones eBGP con Core.
+-   [ ] MetalLB, gestionado por el charm `k8`, establece BGP con el Edge
+    local.
+-   [ ] Ambos clústeres asignan la VIP `198.51.100.3`.
+-   [ ] Core aprende dos caminos para `198.51.100.3/32`.
+-   [ ] Bilbao es preferido con Local Preference 200.
+-   [ ] Donosti funciona como respaldo con Local Preference 100.
+-   [ ] El servicio responde desde Core por el camino seleccionado.
+-   [ ] Se ha probado el failover al PoP alternativo y la recuperación.
+-   [ ] No se ha introducido NAT ni conectividad directa no deseada
+    entre clústeres.
+-   [ ] Las configuraciones y claves se gestionan de forma persistente y
+    segura.
+    
+Usar estos criterios:
+
+- [ ] Cada PoP tiene un controller y dos workers Kubernetes `Ready`.
+- [ ] WireGuard está instalado únicamente en el controller de cada PoP.
+- [ ] Existe un único túnel WireGuard por PoP.
+- [ ] No existen peers WireGuard para los workers.
+- [ ] Las claves privadas de los controllers son nuevas, independientes y persistentes.
+- [ ] Los Edge reconocen las nuevas claves públicas de los controllers.
+- [ ] El speaker BGP de MetalLB utiliza el controller y la dirección WireGuard local, mediante un mecanismo soportado por el charm.
+- [ ] El tráfico que llega por la VIP al controller alcanza correctamente Pods alojados tanto en el controller como en los workers.
+- [ ] El camino de retorno funciona sin NAT.
+- [ ] Se ha documentado que el controller es un punto único de fallo del túnel en esta fase.
+
+
+
+
+------------------------------------------------------------------------
+
+# Anexo A. Comandos operativos desde Juju y Kubernetes
+
+Este anexo reúne comandos que se ejecutan desde el equipo administrador,
+donde están configurados Juju y `kubectl`.
+
+> La configuración de Cilium y MetalLB la gestiona el charm. No instalar
+> otra instancia de Cilium/MetalLB ni aplicar directamente CRD de
+> MetalLB salvo que la interfaz documentada de la revisión del charm lo
+> requiera.
+
+## A.1. Comprobar Juju y los modelos
+
+``` bash
+juju version
+juju controllers
+juju clouds
+juju models
 ```
 
-El resultado esperado es `net.ipv4.ip_forward = 1`.
+Bilbao:
 
-## I. FRR y BGP: comprobaciones en Edge y Core
-
-En cada router FRR:
-
-```bash
-sudo vtysh -c 'show ip bgp summary'
-sudo vtysh -c 'show ip route'
-sudo vtysh -c 'show running-config'
+``` bash
+juju switch pop-bilbo
+juju status --relations
+juju show-model
+juju config k8
+juju show-charm k8
+juju actions k8
 ```
 
-En el Core, verificar específicamente que se reciben los dos caminos de la VIP Anycast:
+Donosti:
 
-```bash
-sudo vtysh -c 'show ip bgp 198.51.100.3/32'
-sudo vtysh -c 'show ip bgp summary'
+``` bash
+juju switch pop-donosti
+juju status --relations
+juju show-model
+juju config k8
+juju show-charm k8
+juju actions k8
 ```
 
-El criterio de aceptación es que el Core tenga dos paths para `198.51.100.3/32`, uno aprendido desde Edge Bilbao y otro desde Edge Donosti. La selección de preferencia (Bilbao primario y Donosti respaldo mediante Local Preference) se aplica después de confirmar ambos caminos y siguiendo la política de routing acordada.
+Guardar las salidas de ambos modelos. No copiar opciones de otra
+revisión del charm sin verificarlas.
 
-## J. MetalLB/BGP: parámetros que deben trasladarse a Juju
+## A.2. Verificar unidades
 
-Los valores lógicos que deben quedar configurados son:
+En cada modelo:
+
+``` bash
+juju status
+juju machines
+juju show-unit k8/0
+```
+
+Si existen workers:
+
+``` bash
+juju show-unit k8-worker/0
+```
+
+Adaptar los índices a las unidades que muestre `juju status`.
+
+## A.3. Kubeconfig y contextos
+
+Obtener los kubeconfig mediante el método soportado por la revisión del
+charm. En el entorno de referencia:
+
+-   Bilbao: `~/.kube/config`.
+-   Donosti: `~/.kube/donosti-config`.
+
+Comprobar:
+
+``` bash
+kubectl --kubeconfig ~/.kube/config config get-contexts
+kubectl --kubeconfig ~/.kube/config cluster-info
+kubectl --kubeconfig ~/.kube/config get nodes -o wide
+
+kubectl --kubeconfig ~/.kube/donosti-config config get-contexts
+kubectl --kubeconfig ~/.kube/donosti-config cluster-info
+kubectl --kubeconfig ~/.kube/donosti-config get nodes -o wide
+```
+
+Todos los comandos de administración deben identificar explícitamente el
+kubeconfig o contexto para evitar aplicar recursos al clúster
+equivocado.
+
+## A.4. Inspección de MetalLB
+
+``` bash
+kubectl --kubeconfig ~/.kube/config get pods -A -o wide
+kubectl --kubeconfig ~/.kube/config get crd | grep -i metallb
+kubectl --kubeconfig ~/.kube/config get ipaddresspools,bgpadvertisements,bgppeers -A
+
+kubectl --kubeconfig ~/.kube/donosti-config get pods -A -o wide
+kubectl --kubeconfig ~/.kube/donosti-config get crd | grep -i metallb
+kubectl --kubeconfig ~/.kube/donosti-config get ipaddresspools,bgpadvertisements,bgppeers -A
+```
+
+Si los tipos de recursos no están instalados, los comandos pueden
+devolver un error de tipo desconocido. Esto no autoriza a instalar CRD
+manualmente.
+
+## A.5. Secret
+
+Crear el namespace antes del Secret. Sustituir los marcadores por las
+variables reales de la aplicación:
+
+``` bash
+kubectl --kubeconfig ~/.kube/config -n flask-bench create secret generic flask-bench-secret \
+  --from-literal=<CLAVE_1>='<VALOR_1>' \
+  --from-literal=<CLAVE_2>='<VALOR_2>'
+```
+
+``` bash
+kubectl --kubeconfig ~/.kube/donosti-config -n flask-bench create secret generic flask-bench-secret \
+  --from-literal=<CLAVE_1>='<VALOR_1>' \
+  --from-literal=<CLAVE_2>='<VALOR_2>'
+```
+
+No guardar valores reales en el repositorio.
+
+## A.6. Validar Deployment, Service, HPA y métricas
+
+Bilbao:
+
+``` bash
+kubectl --kubeconfig ~/.kube/config -n flask-bench get deploy,pods,svc,hpa -o wide
+kubectl --kubeconfig ~/.kube/config -n flask-bench describe svc flask-bench
+kubectl --kubeconfig ~/.kube/config -n flask-bench describe hpa flask-bench
+kubectl --kubeconfig ~/.kube/config top nodes
+kubectl --kubeconfig ~/.kube/config top pods -n flask-bench
+```
+
+Donosti:
+
+``` bash
+kubectl --kubeconfig ~/.kube/donosti-config -n flask-bench get deploy,pods,svc,hpa -o wide
+kubectl --kubeconfig ~/.kube/donosti-config -n flask-bench describe svc flask-bench
+kubectl --kubeconfig ~/.kube/donosti-config -n flask-bench describe hpa flask-bench
+kubectl --kubeconfig ~/.kube/donosti-config top nodes
+kubectl --kubeconfig ~/.kube/donosti-config top pods -n flask-bench
+```
+
+Si `kubectl top` no funciona o el HPA muestra `unknown`, comprobar la
+integración de métricas de Canonical Kubernetes y habilitarla mediante
+el mecanismo soportado por el charm. No instalar automáticamente el
+manifiesto Metrics Server de kubeadm.
+
+------------------------------------------------------------------------
+
+# Anexo B. Resumen de parámetros que deben trasladarse
 
 | Parámetro | Bilbao | Donosti |
-|---|---:|---:|
-| ASN de MetalLB | 64512 | 64513 |
-| ASN del Edge | 222 | 333 |
-| Peer WireGuard | 10.200.0.2 | 10.201.0.2 |
-| Source WireGuard | 10.200.0.1 | 10.201.0.1 |
-| Pool | `bilbao-pool` | `donosti-pool` |
-| VIP | 198.51.100.3/32 | 198.51.100.3/32 |
+|---|---|---|
+| Modelo Juju | `pop-bilbo` | `pop-donosti` |
+| Kubeconfig | `~/.kube/config` | `~/.kube/donosti-config` |
+| Controller | `172.16.0.11` | `172.16.0.21` |
+| Worker 1 (propuesto) | `172.16.0.13` | `172.16.0.23` |
+| Worker 2 (propuesto) | `172.16.0.14` | `172.16.0.24` |
+| Edge PoP | `172.16.0.12` | `172.16.0.22` |
+| Edge tránsito | `172.16.1.12` | `172.16.2.22` |
+| Core tránsito | `172.16.1.1` | `172.16.2.1` |
+| Pod CIDR de referencia | `192.168.0.0/16` | `192.169.0.0/16` |
+| WG controller | `10.200.0.1/30` | `10.201.0.1/30` |
+| WG Edge | `10.200.0.2/30` | `10.201.0.2/30` |
+| Endpoint WG Edge | `172.16.0.12:51820` | `172.16.0.22:51820` |
+| ASN MetalLB | 64512 | 64513 |
+| ASN Edge | 222 | 333 |
+| VIP | `198.51.100.3/32` | `198.51.100.3/32` |
+| Local Preference en Core | 200 | 100 |
+| Túneles WireGuard | 1 | 1 |
+| Nodo con WireGuard | Controller | Controller |
 
-Tras inspeccionar `juju show-charm k8`, `juju config k8` y la documentación de esa revisión, trasladar estos valores a la configuración soportada por el charm. Los nombres de opciones, relaciones y formatos no se fijan aquí porque dependen de la revisión concreta instalada. No ejecutar `kubectl apply` de `IPAddressPool`, `BGPPeer` o `BGPAdvertisement` como alternativa a la interfaz del charm.
 
-Después de configurar BGP mediante Juju, repetir:
+------------------------------------------------------------------------
 
-```bash
-kubectl --context bilbao get pods -A -o wide
-kubectl --context donosti get pods -A -o wide
-sudo vtysh -c 'show ip bgp summary'
-sudo vtysh -c 'show ip bgp 198.51.100.3/32'
-```
+# Anexo C. Elementos que requieren confirmación antes de ejecutar
 
-## K. Checklist final
+1.  Revisión exacta del charm `k8` y mecanismo soportado para configurar
+    MetalLB/BGP.
+2.  Dirección underlay definitiva asignada por MAAS a cada nodo.
+3.  Interfaz de red que Canonical Kubernetes utilizará como interfaz de
+    nodo.
+4.  CIDR de Pods admitidos por la configuración del charm.
+5.  Método persistente de instalación y configuración de WireGuard en
+    las máquinas MAAS.
+6.  Rutas de gestión reales y necesidad de rutas `PostUp`/`PostDown`.
+7.  Compatibilidad de las ACL/firewall con UDP/51820, TCP/179 y el
+    tráfico de servicio.
+8.  Método soportado para obtener y renovar los kubeconfig.
 
-- [ ] `juju status` muestra las unidades activas en `pop-bilbo` y `pop-donosti`.
-- [ ] Los contextos `bilbao` y `donosti` apuntan a clústeres distintos.
-- [ ] Los nodos están `Ready`.
-- [ ] WireGuard mantiene handshake tras reinicio.
-- [ ] FRR mantiene las sesiones BGP tras reinicio.
-- [ ] Cada clúster anuncia la VIP `198.51.100.3/32` a su Edge.
-- [ ] El Core recibe los dos paths de la VIP.
-- [ ] El Service de cada clúster obtiene la VIP esperada.
-- [ ] `kubectl top` devuelve métricas y el HPA muestra valores válidos.
-- [ ] No se ha instalado una segunda instancia de Cilium o MetalLB.
-- [ ] No se ha introducido NAT entre PoPs.
-"""
+9. Confirmar que el charm `k8` permite fijar el speaker BGP de MetalLB al controller o seleccionar explícitamente el nodo que tiene WireGuard.
 
+10. Confirmar que la sesión BGP MetalLB–Edge utiliza como dirección local `10.200.0.1` en Bilbao y `10.201.0.1` en Donosti.
+
+11. Validar el dataplane de Cilium para tráfico recibido por la VIP en el controller y entregado a Pods alojados en cualquiera de los workers.
+
+12. Confirmar las direcciones MAAS definitivas de los dos workers de cada PoP.
+
+13. Aceptar explícitamente que el controller es el punto único de fallo del túnel WireGuard en esta primera fase.
+
+---
+
+
+**Fin de la guía.** La migración sustituye exclusivamente los clústeres
+Kubernetes. Los routers, FRR, ASN, redes de tránsito y arquitectura de
+routing se conservan; únicamente se actualizan los peers WireGuard
+necesarios para conectar los nuevos nodos MAAS.
