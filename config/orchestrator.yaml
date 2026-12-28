@@ -1,6 +1,6 @@
 orchestrator:
-  mode: observation
-  interval_seconds: 30
+  mode: active
+  interval_seconds: 15
   request_timeout_seconds: 10
 
 clusters:
@@ -13,6 +13,7 @@ clusters:
     kubeconfig: ~/.kube/donosti-config
     context: null
     namespace: flask-bench
+
 core:
- api_url: "http://192.168.1.1:8000"
- request_timeout_seconds: 10
+  api_url: "http://192.168.1.1:8000"
+  request_timeout_seconds: 10
